@@ -5,7 +5,7 @@
 <h1 align="center">BearLp</h1>
 
 <p align="center">
-  bearlp —— Windows 标签打印系统：本机设计模板与出纸，也能把打印任务从远程电脑或业务服务器派到指定工位
+  BearLp —— Windows 标签打印系统：本机设计模板与出纸，也能把打印任务从远程电脑或业务服务器派到指定工位
 </p>
 
 <p align="center">
