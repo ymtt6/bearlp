@@ -1,0 +1,304 @@
+API reference
+bearlp · Client documentation · Updated 2026-12-03
+This reference describes the packaged StationAgent and current bearlp implementation. Replace example addresses, queues, template names and data with actual values. Examples are not evidence that a station is configured.
+
+## 1. Integration and deployment
+
+External systems, desktop Remote printing and the station's bundled web page use the same v2 HTTP API; CETA is not required. The receiver is a Windows computer with a printer driver and station receiving service. Configure its listener, API key, station name and logical printer mappings. A sender may install only the client or call HTTP directly.
+
+Example base URL: http://192.168.1.50:18190/
+The default port is 18190; use the actual Station API settings. The sender needs a route to the receiver and must be in its allowed caller IPv4 list. The station account must retain its required login session, run the receiving task and have access to the target Windows queue.
+
+The station catalog is Runtime/template under its installation root. A template code is its XML filename without .xml. Desktop folder selection affects only that session, not the service catalog. v2 printerKey comes from the printers mapping in routes.json; arbitrary Windows queue names are not accepted in its place. An explicit v2 queue mapping takes precedence over a template's PrinterName.
+
+Opening the base URL shows the station web page, which controls that station only. The desktop dialog can connect to another address. The installed receiving service uses HTTP for a controlled LAN/VPN. A desktop client's acceptance of HTTPS does not mean the installer configured TLS. This package does not provide central Portal/connector deployment or automatic cross-station reassignment.
+
+Changing the client's interface language affects its UI only. API identifiers, JSON formats, business data, CLI behavior and server response text keep their existing contract.
+
+## 2. Authentication, encoding and conventions
+
+Every API request must include:
+X-bearlp-Key: <actual station API key>
+
+POST bodies use UTF-8 JSON. Recommended Content-Type: application/json; charset=utf-8. Do not put keys in URLs, business fields or logs. The desktop client accepts 32–4096 visible ASCII characters for a key. Use the actual key generated/distributed through station settings.
+
+Responses use application/json; charset=utf-8 and are not cached. Success normally means HTTP 200 with code equal to string "0". Failures use string code "1" and a message. Check both HTTP status and code. Property order is unspecified; accept additional response fields.
+
+Send station, templateCode, printerKey and field keys exactly as returned, including case. Main identifiers must be non-empty, contain no control characters and have no leading/trailing whitespace.
+station / templateCode / printerKey: maximum 128 characters.
+jobId / originalJobId: maximum 192 characters.
+reason: maximum 500 characters; non-empty when supplied.
+POST body: maximum 1 MiB, complete valid UTF-8.
+The service handles at most 8 concurrent requests. Actual print submissions are serialized. Status and job queries do not use the print-submission lock.
+
+## 3. Endpoints and recommended sequence
+
+GET  /bearlp/v2/status              Station and logical printer state
+GET  /bearlp/v2/templates           Template codes, input fields and hashes
+POST /bearlp/v2/preview             300-DPI design preview, without printing
+POST /bearlp/v2/print               Submit one business record, with repeated copies
+GET  /bearlp/v2/jobs/{jobId}         Original receipt and readable queue state
+
+Recommended order: read status → read catalog → generate a unique jobId → prepare fields → request a preview → verify template, contents, queue and copies → submit the same content with the preview's template hash → query the original jobId. Changes to values, destination or copies require another preview. Refresh the catalog after template/catalog changes.
+
+v2 accepts one fields record; copies repeats that record. It is not a multiple-record array endpoint. Excel/CSV batches are a separate desktop capability.
+
+## 4. GET status: station and printers
+
+GET /bearlp/v2/status
+
+Response shape:
+{
+  "code": "0",
+  "station": "StationA",
+  "legacyEnabled": true,
+  "templateDirectory": "<template folder on receiver>",
+  "printers": [
+    { "printerKey": "main", "printerName": "<Windows queue name>", "available": true }
+  ]
+}
+
+Use station and printerKey in subsequent requests. printerName is for operator verification. available means the queue is available to the station account. It does not confirm loaded paper, a closed cover, barcode quality or physical delivery. legacyEnabled controls the legacy endpoints, not ordinary v2 access.
+
+## 5. GET templates: catalog and fields
+
+GET /bearlp/v2/templates
+
+Response shape:
+{
+  "code": "0",
+  "station": "StationA",
+  "templates": ["自助-资产标签"],
+  "templateFields": { "自助-资产标签": ["assetId", "owner"] },
+  "templateHashes": { "自助-资产标签": "<64 hex characters: SHA-256>" }
+}
+
+The example keeps a deployed Chinese template filename; the UI language never renames templates. Do not assume this example template exists or hard-code its field set. templateFields indexes input keys by template code. It is not a complete field-definition API: it does not return display labels, types, ranges, defaults, conditions or all rules. Rule templates mainly expose original dependencies; derived targets normally need not be supplied. The engine decides whether conditional inputs are required for current data.
+
+templateHashes contains SHA-256 of actual XML bytes. The catalog includes valid templates accepted by the engine catalog reader. A filename is not a version; preview again after changes.
+
+## 6. POST preview: validation and preview
+
+POST /bearlp/v2/preview
+
+Example request:
+{
+  "station": "StationA",
+  "jobId": "demo-order-20261203-000001",
+  "templateCode": "自助-资产标签",
+  "printerKey": "main",
+  "copies": 1,
+  "fields": {
+    "assetId": "ASSET0001",
+    "owner": "Warehouse"
+  }
+}
+
+Required: station, jobId, templateCode, printerKey, copies and fields.
+copies must be a JSON integer from 1 to 32767, not "1", 1.5 or null. fields must be a JSON object; a blank template may use {}.
+
+Success shape:
+{
+  "code": "0", "status": "preview",
+  "jobId": "demo-order-20261203-000001",
+  "productionDate": "2026-12-03",
+  "pngBase64": "<Base64 of PNG bytes, without a data: prefix>",
+  "templateCode": "自助-资产标签",
+  "templateSha256": "<64-character SHA-256 of rendered template>",
+  "printerKey": "main", "printerName": "<Windows queue>", "copies": 1
+}
+
+Decode pngBase64 into PNG and preserve its aspect ratio. Preview renders the design at 300 DPI and checks that the mapped queue exists and is available to the station account. It does not submit a Windows job or replace the print-time driver paper, printable-area and actual-DPI checks. Preview does not create a queryable receipt: querying a preview-only jobId can return 404.
+
+Even if a preview request includes templateSha256, preview does not enforce it as a version rejection condition. Use the actual hash returned in the preview response for the print request.
+
+## 7. fields: strings, numbers, dates and rules
+
+Generic field values use JSON strings, including integer, decimal and date types:
+Correct: { "serial": "000123", "quantity": "12", "weight": "1.20", "day": "2026-12-03" }
+Incorrect: { "serial": 123, "quantity": 12, "day": null }
+
+Text identifiers preserve leading zeros. The template defines arbitrary keys. Do not infer type or printing semantics from names such as quantity, SN or productionDate. Business quantity fields are independent of copies.
+
+A dotted key can be supplied flat, such as "wip.wipId": "000123", or nested, such as "wip": { "wipId": "000123" }. Avoid conflicting flat/nested values for one key; a flat key takes precedence.
+
+Text: string semantics, checked against required status, maximum length, regex and barcode rules.
+Integer: an unambiguous decimal integer string, optionally signed. No spaces, thousands separators, exponents or decimal point. Configured limits apply, and output is normalized.
+Decimal: a period as decimal separator; no thousands separators, exponent notation or localized comma decimal. Configured range/decimal places apply, with at most 28 digits of precision. Excess effective decimal places fail instead of being rounded. Output is padded to the configured decimal places.
+Date: real dates in yyyy-MM-dd, yyyyMMdd, yyyy/MM/dd or yyyy年MM月dd日, output using the field's configured format.
+
+Defaults apply only to missing keys. Fields with Fixed or JobDate defaults may be omitted. Explicit "" remains empty and is checked by required rules rather than refilled. Use an empty string rather than null to clear a typed field. Required inputs without defaults must not rely on automatic design-sample filling.
+
+Derived fields are calculated by template rules and need not be supplied again. Any provided comparison result must be a string matching the actual calculation or the request fails. Inputs used solely by hidden objects are required according to visible output and dependencies.
+
+Dates: receipt productionDate is compatibility metadata, not a parameter assigning arbitrary date fields. Legacy station dates use UTC+08:00. Generic JobDate freezes the engine computer's local date. Preview and print are separate executions, so omitted defaults can differ across midnight. For exact consistency, explicitly send the same field date and preview again after a day change.
+
+## 8. POST print: submission and version checks
+
+POST /bearlp/v2/print
+
+Use the same jobId, station, templateCode, printerKey, copies and fields as the preview, adding:
+"templateSha256": "<actual template hash from preview>"
+
+templateSha256 is an optional 64-character hexadecimal string, recommended for every new submission. Before first submission it is compared against actual template bytes. A mismatch produces HTTP 422 with a request to preview again, before driver submission. Omitting it preserves old-client compatibility but cannot guarantee the previewed version.
+
+Main success fields:
+code: "0"
+status: "submitted" (submitted now) or "duplicate" (existing submitted receipt reused)
+jobId, productionDate, templateCode, printerKey, printerName, copies
+templateSha256, expectedTemplateSha256
+queueAccepted, queueState, windowsJobId, documentName, deviceDelivery
+
+queueAccepted: true means Windows accepted the job only. windowsJobId can be 0 when no reliable queue association was obtained. deviceDelivery is normally "unconfirmed". Do not display submitted or HTTP 200 as completed physical printing.
+
+The protocol permits 1–32767 copies, but driver/template restrictions still apply. More than 100 copies requires a single-column generic template. Generic repeated output may also fail driver copy capability checks with 422. Protocol acceptance of a quantity does not guarantee printable output. Imposition and last-page fillers are template-controlled, so copies need not equal physical label consumption.
+
+## 9. jobId, retries, conflicts and reprints
+
+Use a fresh jobId for each intentional new print. Persist the ID in your caller before sending. The request fingerprint includes station, template code, logical queue, copies and canonically sorted fields. JSON property order does not change content equality.
+
+Same ID/content with an existing submitted receipt: duplicate, without another print.
+Same ID with changed target/copies/fields: HTTP 409, without a second print.
+Same ID with sending or uncertain receipt: HTTP 409; reconcile the queue and physical output.
+Definite preflight rejection or unavailable queues can leave a ready receipt. After correcting the environment, the same ID/content can be eligible for a safe retry; query the receipt first.
+
+templateSha256 is outside the business fingerprint. A same-content retry after successful submission reuses the original receipt even if the template later changes. originalJobId and reason are reprint association metadata, not mutable business records under a reused ID.
+
+After a timeout, disconnect or lost response, query the original ID instead of automatically creating a new one. A 404 means this station currently has no such receipt; it is not cross-system proof that nothing physically printed. Consider in-flight execution, queue and on-site records.
+
+After human reconciliation confirms a reprint is needed, create a new ID, recheck template/target/content/copies and optionally add:
+"originalJobId": "<existing receipt ID on the same station>",
+"reason": "<reprint reason>"
+The original ID must differ from the new ID and exist on this station. reason is required with originalJobId. The request key is reason; the receipt field is reprintReason. This records an association and validates the original receipt's existence; it does not replace on-site reprint judgment or approval.
+
+## 10. GET jobs: receipts and queue state
+
+GET /bearlp/v2/jobs/{URL-encoded-jobId}
+Also supported: GET /bearlp/v2/jobs?jobId={URL-encoded-jobId}
+
+Success fields include:
+code, station, jobId, state, productionDate
+templateCode, templateSha256, expectedTemplateSha256
+printerName, printerKey, windowsQueue, copies
+createdAt, updatedAt, submittedAt, documentName, windowsJobId
+queueAccepted, queueState, queueStateText
+queueJob: { found, jobId, status, statusText, totalPages, pagesPrinted }
+deviceDelivery, deviceConfirmed, deviceNote
+originalJobId, reprintReason, lastError
+
+state is the persisted receipt phase:
+ready: prepared or a known failure before queue submission; consult lastError.
+sending: submission has started; final delivery is unknown.
+submitted: Windows queue submission completed.
+uncertain: outcome unknown; do not automatically resend.
+
+queueState reflects Windows information readable at query time:
+queued: in queue; printing: processing; completed: queue reports completion; error: queue error/pause/out of paper, etc.; not-listed: no longer listed, physical completion unconfirmed; unavailable: cannot read queue; unknown: unconfirmed.
+
+Queues may rapidly remove processed jobs. not-listed proves neither failure nor success. pagesPrinted and completed are Windows/driver reports. deviceConfirmed is true only for explicit confirmed delivery. These endpoints currently do not expose an API to write physical confirmation. Old receipts can omit fields or return null, 0 or defaults; read compatibly.
+
+## 11. HTTP errors and handling
+
+Error shape: { "code": "1", "message": "<explanation>" }
+
+400: invalid JSON/UTF-8/parameter type/required field. Check integer copies, object fields and string field values.
+403: API key authorization failed. Check station and key.
+404: unknown route/job receipt or disabled legacy endpoint. Check path, ID and compatibility setting.
+405: wrong method. GET for reads; POST for preview/print.
+408: request-body read timeout. Inspect network and caller transmission.
+409: conflicting content under one ID, uncertain original delivery, or a template changed during routing. Reconcile the original ID; do not automatically resend with a new one.
+413: body exceeds 1 MiB. Reduce the single-record payload.
+422: station/template/queue mapping, business data, template hash, preflight, copies or reprint association failed validation. Correct the message's cause and preview again.
+500: internal service error or unreadable receipt. Inspect station console/local receipts; do not infer no printing occurred.
+503: station busy, configuration/engine mismatch, unavailable queue, execution timeout or uncertain delivery. Query the original ID and check on site.
+
+Do not decide to reprint from 422/503 alone. Network errors during submission require original-job reconciliation. Log jobId, HTTP status, error category and time while excluding keys and complete business content.
+
+## 12. PowerShell and curl examples
+
+These examples connect, preview and query. Configure the bearlp_API_KEY environment variable with the actual key first, then replace address, template and fields. Do not hard-code keys in shared scripts.
+
+PowerShell:
+$base = 'http://192.168.1.50:18190'
+$headers = @{ 'X-bearlp-Key' = $env:bearlp_API_KEY }
+$status = Invoke-RestMethod -Uri "$base/bearlp/v2/status" -Headers $headers
+$catalog = Invoke-RestMethod -Uri "$base/bearlp/v2/templates" -Headers $headers
+$request = @{
+  station = $status.station
+  jobId = 'demo-' + [guid]::NewGuid().ToString('N')
+  templateCode = '自助-资产标签'
+  printerKey = 'main'
+  copies = 1
+  fields = @{ assetId = 'ASSET0001'; owner = 'Warehouse' }
+}
+$body = [Text.Encoding]::UTF8.GetBytes(($request | ConvertTo-Json -Depth 10))
+$preview = Invoke-RestMethod -Method Post -Uri "$base/bearlp/v2/preview" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
+[IO.File]::WriteAllBytes((Join-Path $pwd 'preview.png'), [Convert]::FromBase64String($preview.pngBase64))
+
+After verification, assign $request.templateSha256 = $preview.templateSha256, serialize again as UTF-8 and POST once to /bearlp/v2/print. That action actually submits printing and must follow your business confirmation flow. Retain jobId. To query:
+$id = [Uri]::EscapeDataString($request.jobId)
+Invoke-RestMethod -Uri "$base/bearlp/v2/jobs/$id" -Headers $headers
+
+Windows Command Prompt curl (use curl.exe in PowerShell and adapt variable syntax):
+curl.exe -H "X-bearlp-Key: %bearlp_API_KEY%" "http://192.168.1.50:18190/bearlp/v2/status"
+curl.exe -X POST -H "X-bearlp-Key: %bearlp_API_KEY%" -H "Content-Type: application/json; charset=utf-8" --data-binary "@preview-request.json" "http://192.168.1.50:18190/bearlp/v2/preview"
+
+Save the section 6 payload as UTF-8 preview-request.json. pngBase64 encodes binary PNG; do not save the entire JSON response as an image.
+
+## 13. Legacy CETA-compatible endpoints
+
+POST /bearlp/preview: legacy preview.
+POST /bearlp/wip: legacy single-record printing.
+Authentication still uses X-bearlp-Key. These routes are available unless legacyEnabled is false; disabled routes return 404. They target the fixed station/legacy factory-code template configured at installation, not arbitrary templates.
+
+Legacy request shape:
+{
+  "station": "<configured station>",
+  "jobId": "<unique job ID>",
+  "templateCode": "<configured legacy template code>",
+  "data": [{
+    "wip": { "wipId": "000123" },
+    "printMaterialCode25": "PN0001",
+    "workOrder": { "belongOrder": { "label": "MO0001" } },
+    "productionDate": "2026-12-03"
+  }]
+}
+
+data must contain exactly one record; a serialized string containing that one-element array is also supported. productionDate is optional but must use yyyy-MM-dd when present. The three business values are non-empty strings; wipId must be printable ASCII encodable as Code 128. Legacy requests do not use v2 printerKey/fields/copies/templateSha256 routing. Do not mix the formats. Prefer v2 for new integrations while retaining existing legacy contracts.
+
+## 14. Local CLI and offline use
+
+Run these commands in the client Runtime folder. Replace output paths and template names. --no-print explicitly prevents actual printing.
+
+Version and executable path:
+.\bearlp.exe --version
+Valid codes in the executable's sibling template folder:
+.\bearlp.exe --list-templates
+
+Example generic fields.json:
+{ "assetId": "ASSET0001", "owner": "Warehouse" }
+
+Offline PNG:
+.\bearlp.exe --template-code "自助-资产标签" --data-file "fields.json" --render "preview.png" --dpi 300 --no-print
+XML outside the catalog:
+.\bearlp.exe --settings "D:\labels\template.xml" --data-file "fields.json" --render "preview.png" --dpi 203 --no-print
+Label-sized PDF:
+.\bearlp.exe --template-code "自助-资产标签" --data-file "fields.json" --pdf "labels.pdf" --copies 2 --no-print
+Driver preview without queue submission:
+.\bearlp.exe --template-code "自助-资产标签" --data-file "fields.json" --print-preview "driver-preview.png" --printer "<actual queue>" --no-print
+Read-only driver probe:
+.\bearlp.exe --probe --printer "<actual queue>"
+Editable XML export:
+.\bearlp.exe --template-code "自助-资产标签" --export-xml "D:\labels\asset.xml" --no-print
+
+--data-file applies to generic object templates and accepts flat fields, dotted nested paths and compatible single-record data arrays. Values remain text. Choose either --template-code or --settings, not both. PNG/PDF follow design dimensions; driver previews additionally use actual queue paper and printable-area rules.
+
+Actual printing requires explicit --print, an actual --printer and removal of --no-print. Validate offline rendering and driver checks before connecting a business submission action. --driver-copies is only for identical content satisfying conditions such as single-up output; do not apply it indiscriminately to different-record batches. Generic fields and legacy --code/--pn/--mo inputs must not be mixed.
+
+Common exit codes: 0 success; 1 argument/data/runtime error; 3 driver copy-count rejection; 4 preflight blocked before queue submission. Read standard error for details. CLI has no HTTP v2 jobId deduplication guarantee. Automatically restarting a failed printing process is not a reliable retry mechanism.
+
+StationAgent offers local read-only catalog/offline preview commands. Run them in a station installation with valid station-agent.json, matching Runtime and routes.json:
+.\StationAgent.exe --check
+.\StationAgent.exe --list-templates
+.\StationAgent.exe --preview-v2 "job.json" "preview.png"
+These do not install a station or configure Windows permissions. If catalog validation reports an engine mismatch, update the matching engine, Agent and installation package together. Do not bypass hash validation.

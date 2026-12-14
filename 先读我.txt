@@ -1,0 +1,39 @@
+﻿标签打印软件（bearlp）—— 先读我
+
+一、这是什么
+Windows 标签打印系统。一台电脑装"打印工位"（连标签打印机出纸），其他电脑或业务服务器把打印任务派过来。
+
+二、要用的话装哪个
+运行 bearlp-Setup-<版本>.exe，第一步选择这台电脑的用途：
+  1) 打印电脑（连接打印机）—— 装工位接收、模板目录、接收地址
+  2) 远程电脑（发送打印任务）—— 只装客户端，不需要本地打印机
+用法细节见 docs\INSTALL-ROLES.md，工位接口见 docs\REMOTE-PRINT-API.md。
+本仓库不含安装包，到 Releases 下载。
+
+三、源码在哪
+  diagnostics\bearlp-src        打印引擎 bearlp.exe（.NET Framework 4.8 / WinForms）
+  diagnostics\station-agent     工位代理 StationAgent.exe
+  diagnostics\station-web       工位网页（内嵌进代理）
+  diagnostics\setup-wizard      安装向导 bearlp-Setup.exe
+  diagnostics\uninstall-wizard  卸载向导 bearlp-Uninstall.exe
+  diagnostics\setup-bundle      自解包安装程序
+  src\bearlp.Portal             远程打印队列服务（ASP.NET Core net10.0）
+  src\bearlp.Connector          连接器：领任务 -> 调工位接口 -> 回写回执
+  Runtime\template              运行包标签模板（随安装包发布，不入库）
+  docs\                         方案、验收记录、接口文档
+
+四、怎么编译
+  pwsh -File diagnostics\bearlp-src\Build-bearlp.ps1
+  pwsh -File diagnostics\station-agent\Build-Agent.ps1 -OutDir <输出目录>
+  pwsh -File diagnostics\setup-wizard\Build-SetupWizard.ps1 -OutDir <输出目录>
+  pwsh -File diagnostics\uninstall-wizard\Build-UninstallWizard.ps1 -OutDir <输出目录>
+  dotnet build src\bearlp.Portal -c Release
+  dotnet build src\bearlp.Connector -c Release
+
+五、改引擎后必须做的（详见 AGENTS.md）
+重算 Runtime\bearlp.exe 的 SHA-256 -> 更新 diagnostics\station-agent\StationAgent.cs 的 CatalogEngineHash
+-> 重建 StationAgent.exe -> 同步交付清单与 Runtime.zip -> 用 StationAgent.exe --list-templates 验证。
+
+六、许可
+个人学习、研究、二次开发与非营利使用免费；商业使用（销售、收费服务、客户项目、
+企业内部营利性生产）需单独取得授权，见 LICENSE。赞助自愿，不影响许可条款。

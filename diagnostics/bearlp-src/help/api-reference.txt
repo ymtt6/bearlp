@@ -1,0 +1,302 @@
+接口文档
+bearlp · 适用版本 2026.11.25.1 · 更新日期 2026-11-25
+本文按随包 StationAgent 与 bearlp 当前实现编写。示例地址、队列、模板和业务值均须替换为现场值；示例不代表已配置工位。
+
+## 1. 接入方式与部署
+
+外部系统、桌面“远程打印”和工位附带网页使用同一套 v2 HTTP 接口，无需 CETA。接收端为 Windows 工位：安装打印机驱动、工位接收服务，配置监听地址、API Key、工位名称与逻辑打印机映射。发送电脑可以只安装客户端，也可以直接调用 HTTP。
+
+示例基址：http://192.168.1.50:18190/
+默认端口为 18190，以“设置 → 接口设置”中实际配置为准。发送端必须能路由到接收端，且属于允许访问的电脑 IPv4 白名单。工位运行账号须保持所需登录会话，接收任务运行，并能看见目标 Windows 打印队列。
+
+模板目录：接收端安装根目录下 Runtime/template；编码为 XML 文件名去掉 .xml。桌面切换模板目录只影响桌面会话，不会切换后台服务目录。v2 的 printerKey 来自 routes.json 的 printers 映射，不能用任意 Windows 队列名替代。v2 显式映射的队列优先于模板中保存的 PrinterName。
+
+工位网页访问基址即可，网页只操作当前工位；桌面远程窗口可填写另一工位地址。当前原生接收服务按受控内网或 VPN 的 HTTP 方式配置；不要因桌面客户端允许 https 地址就认为安装器已配置 TLS。这里不包含中央 Portal/连接器部署或跨工位自动改派能力。
+
+## 2. 认证、编码与通用约定
+
+每个 API 请求均携带：
+X-bearlp-Key: <工位实际 API Key>
+
+POST 使用 UTF-8 JSON，建议 Content-Type: application/json; charset=utf-8。密钥不能放到 URL、业务 fields 或日志中。桌面客户端要求密钥为 32～4096 位可见 ASCII 字符；使用接口设置生成并分发的实际密钥。
+
+响应 Content-Type 为 application/json; charset=utf-8；响应不缓存。成功通常为 HTTP 200 且 code 是字符串 "0"；失败 code 为字符串 "1"，message 是错误说明。应同时检查 HTTP 状态和 code。字段顺序不固定，允许服务增量增加响应字段。
+
+station、templateCode、printerKey、业务字段键须按返回原值发送，区分大小写。主要标识符必须非空、不含控制字符，不能带首尾空白。
+station / templateCode / printerKey：最多 128 字符。
+jobId / originalJobId：最多 192 字符。
+reason：最多 500 字符，提供时须非空。
+POST 请求体最大 1 MiB；请求体须完整有效 UTF-8。服务最多并发处理 8 个请求，实际打印提交串行；状态和作业查询不占用打印提交锁。
+
+## 3. 接口总览与接入顺序
+
+GET  /bearlp/v2/status              工位与逻辑打印机状态
+GET  /bearlp/v2/templates           模板编码、输入字段与模板哈希
+POST /bearlp/v2/preview             生成 300 DPI 设计预览，不提交打印
+POST /bearlp/v2/print               提交一条业务记录，可指定重复份数
+GET  /bearlp/v2/jobs/{jobId}         查询原作业回执与可读取的队列状态
+
+建议顺序：读取状态 → 读取目录 → 生成唯一 jobId → 填写业务字段 → 请求预览 → 核对模板、内容、队列与份数 → 用相同内容及预览模板哈希提交 → 按原 jobId 查询。预览后修改业务值、目标或份数应重新预览。目录或模板变更后刷新目录。
+
+v2 接收一条 fields 记录，copies 表示相同记录的重复输出；它不是多记录数组接口。Excel/CSV 多记录批量属于桌面独立功能。
+
+## 4. GET status：读取工位及打印机
+
+GET /bearlp/v2/status
+
+响应形状：
+{
+  "code": "0",
+  "station": "工位A",
+  "legacyEnabled": true,
+  "templateDirectory": "<接收电脑上的模板目录>",
+  "printers": [
+    { "printerKey": "main", "printerName": "<Windows 队列名>", "available": true }
+  ]
+}
+
+station 用于后续请求；printerKey 是后续请求的逻辑目标；printerName 用于操作员核对。available 只表示队列对工位账号可用，不等于设备已装纸、开盖状态正常、条码质量合格或实物已经出纸。
+legacyEnabled 指旧兼容接口是否启用，不限制正常 v2。
+
+## 5. GET templates：模板与字段目录
+
+GET /bearlp/v2/templates
+
+响应形状：
+{
+  "code": "0",
+  "station": "工位A",
+  "templates": ["自助-资产标签"],
+  "templateFields": { "自助-资产标签": ["assetId", "owner"] },
+  "templateHashes": { "自助-资产标签": "<64位十六进制SHA-256>" }
+}
+
+不要硬编码示例模板是否存在或其字段集合。templateFields 按模板编码索引，给出该模板的原始输入字段键；它不是完整字段定义接口，不返回字段显示名、类型、范围、默认值、条件及全部规则。规则模板主要返回原始依赖，计算目标通常不要求外部传入；条件字段是否实际必需由引擎按当前数据校验。
+
+templateHashes 是实际 XML 文件的 SHA-256。目录只列已通过引擎目录读取的有效模板。模板有变更，应重新预览，不用文件名代表版本。
+
+## 6. POST preview：校验数据并生成预览
+
+POST /bearlp/v2/preview
+
+请求示例：
+{
+  "station": "工位A",
+  "jobId": "demo-order-20261125-000001",
+  "templateCode": "自助-资产标签",
+  "printerKey": "main",
+  "copies": 1,
+  "fields": {
+    "assetId": "ASSET0001",
+    "owner": "仓库"
+  }
+}
+
+必填：station、jobId、templateCode、printerKey、copies、fields。
+copies 必须是 1～32767 的 JSON 整数，不能是 "1"、1.5 或 null。fields 必须是一个 JSON 对象，空白模板可为 {}。
+
+成功响应形状：
+{
+  "code": "0", "status": "preview",
+  "jobId": "demo-order-20261125-000001",
+  "productionDate": "2026-11-25",
+  "pngBase64": "<PNG文件字节的Base64，不含data:前缀>",
+  "templateCode": "自助-资产标签",
+  "templateSha256": "<实际渲染的64位SHA-256>",
+  "printerKey": "main", "printerName": "<Windows队列名>", "copies": 1
+}
+
+把 pngBase64 解码为 PNG，按比例显示。预览使用 300 DPI 的设计渲染，检查路由队列存在且对工位账号可用；它不提交 Windows 打印作业，也不代替正式打印时的驱动纸型、可打印范围及实际 DPI 预检。预览不会建立可查询的作业回执，仅预览后查询 jobId 可能得到 404。
+
+preview 请求即使携带 templateSha256，也不以它作为强制版本拒绝条件；应以响应 templateSha256 为本次实际版本，并在 print 请求中发送该值。
+
+## 7. fields：字符串、数值、日期与规则
+
+通用模板字段值均用 JSON 字符串，即使字段被配置为整数、小数或日期：
+正确：{ "serial": "000123", "quantity": "12", "weight": "1.20", "day": "2026-11-25" }
+错误：{ "serial": 123, "quantity": 12, "day": null }
+
+编号保留文本可保留前导零。任意字段键都由模板定义；不要按 quantity、SN、生产日期等名字自行推断数据类型或打印含义。业务数量字段与 copies 独立。
+
+点号字段既可用原键，如 "wip.wipId": "000123"，也可按嵌套路径提供，如 "wip": { "wipId": "000123" }；同一键不要同时提供相互矛盾的扁平值与嵌套值，读取时扁平键优先。
+
+Text：保持字符串语义，并按模板验证必填、最大长度、正则及码制要求。
+Integer：只接受明确的十进制整数字符串，可有正负号；不接受空格、千分符、指数或小数点；按配置上下限验证并输出规范整数。
+Decimal：使用英文小数点；不接受千分符、指数或区域化逗号小数。按配置上下限、小数位验证，最多 28 位精度；超出有效小数位时拒绝，不自动四舍五入。输出按配置小数位补零。
+Date：接受 yyyy-MM-dd、yyyyMMdd、yyyy/MM/dd、yyyy年MM月dd日，必须是真实日期，按字段设置的格式输出。
+
+默认值只作用于缺失的键：字段配置 Fixed 或 JobDate 后可省略该字段；显式 "" 仍是空值，由必填规则判断，不会自动补默认。类型字段用 null 清空会被拒绝，请使用空字符串。字段没有默认值且实际必需时，不得依赖设计样值自动回填。
+
+派生字段在模板规则中计算，不需外部重复传入；若提供用于校对的派生结果，仍须是字符串且与实际计算一致，否则拒绝。条件隐藏对象的专用输入是否需要，按当前可见对象及依赖判断。
+
+日期注意：工位回执 productionDate 是兼容元数据，不是为任意日期字段赋值的参数；旧兼容工位日期按 UTC+08:00，通用 JobDate 默认按执行引擎的本机日期固定。preview 与 print 是两次执行，跨日时省略的日期默认可能不同；要求严格保持同一日期内容时，在 fields 中显式提供日期，并在跨日后重新预览。
+
+## 8. POST print：提交与模板版本锁定
+
+POST /bearlp/v2/print
+
+使用 preview 的同一 jobId、station、templateCode、printerKey、copies、fields，并增加：
+"templateSha256": "<preview响应的实际模板SHA-256>"
+
+templateSha256 是可选的 64 位十六进制字符串，推荐每个新提交都携带。首次提交前与实际模板字节核对，不一致返回 HTTP 422，提示重新预览，尚未提交到驱动。未携带时保留旧客户端兼容行为，但不能保证仍是先前预览的模板版本。
+
+成功响应主要字段：
+code: "0"
+status: "submitted"（本次已提交）或 "duplicate"（复用已提交回执）
+jobId、productionDate、templateCode、printerKey、printerName、copies
+templateSha256、expectedTemplateSha256
+queueAccepted、queueState、windowsJobId、documentName、deviceDelivery
+
+queueAccepted: true 只代表 Windows 队列接受。windowsJobId 可能为 0，代表未取得可靠队列作业关联。deviceDelivery 通常为 "unconfirmed"；不要把 status=submitted 或 HTTP 200 显示为“实物打印完成”。
+
+份数限制：协议允许 1～32767，但实际驱动与模板仍有限制。超过 100 份要求单列通用模板；通用重复输出还可能被驱动份数能力拒绝，返回 422。不要因 copies 数值被协议接受而认为一定可打印。多拼与末版补位受模板设置控制，copies 不必然等于实际消耗的物理标签枚数。
+
+## 9. jobId、重试、冲突与补打
+
+每次有意的新打印使用全新 jobId；先把 ID 持久记录在调用方，再发 print。请求指纹包含工位、模板编码、逻辑队列、份数和规范排序后的 fields，因此 JSON 属性顺序变化不影响相同内容判断。
+
+同 ID、同内容且原回执已 submitted：返回 duplicate，不再打印。
+同 ID、更改目标/份数/业务字段：HTTP 409，不创建另一份打印。
+同 ID、原回执处于 sending 或 uncertain：HTTP 409，必须核对队列和实物。
+明确驱动预检拒绝或队列不可用等可能保留 ready 回执；修正对应环境后，同内容原 ID 才具备安全重试基础，仍先查回执。
+
+templateSha256 不参与业务请求指纹；已提交成功的同内容重试仍复用原回执，不因之后模板变更再次输出。originalJobId 与 reason 是补打关联元数据，也不应在同 ID 下当成可修改业务单据使用。
+
+提交超时、断网或响应丢失：先用原 ID 查询，不自动新建 ID 重发。查询 404 表示本机目前无该回执，不是实物“从未打印”的跨系统证明；结合原请求是否仍在执行、队列和现场记录处理。
+
+人工核对确需补打时：创建新 jobId，重新核对模板、目标、内容及份数，并可增加：
+"originalJobId": "<同工位已有原回执ID>",
+"reason": "<补打原因>"
+原 ID 必须与新 ID 不同且能在本工位找到回执；提供 originalJobId 时 reason 必填。请求键为 reason，查询回执字段为 reprintReason，不要混用。该接口只记录关联并验证原回执存在，不代替现场人员的补打判断或审批。
+
+## 10. GET jobs：查询回执与队列
+
+GET /bearlp/v2/jobs/{URL编码后的jobId}
+也支持 GET /bearlp/v2/jobs?jobId={URL编码后的jobId}。
+
+成功响应包括：
+code、station、jobId、state、productionDate
+templateCode、templateSha256、expectedTemplateSha256
+printerName、printerKey、windowsQueue、copies
+createdAt、updatedAt、submittedAt、documentName、windowsJobId
+queueAccepted、queueState、queueStateText
+queueJob: { found, jobId, status, statusText, totalPages, pagesPrinted }
+deviceDelivery、deviceConfirmed、deviceNote
+originalJobId、reprintReason、lastError
+
+state 是持久回执阶段：
+ready：准备就绪或明确未入队的失败，可结合 lastError 处理。
+sending：已进入提交过程，不能判断最终交付。
+submitted：已完成 Windows 队列提交。
+uncertain：结果不明，禁止自动重发。
+
+queueState 是查询时可读取的 Windows 队列状态：
+queued：队列中；printing：正在处理；completed：队列报告完成；error：队列报错/暂停/缺纸等；not-listed：队列已不再列出，未确认实物完成；unavailable：无法读取队列；unknown：未确认。
+
+队列可能很快清除已处理作业，not-listed 不表示失败，也不证明成功。pagesPrinted 和 completed 仍是 Windows/驱动报告。deviceConfirmed 只有明确设备交付状态为 confirmed 时才为 true；当前这些接口不提供外部写入实物确认的端点。旧回执缺少的字段可能为 null、0 或缺省值，应兼容读取。
+
+## 11. HTTP 错误与处理
+
+错误响应形状：{ "code": "1", "message": "<说明>" }
+
+400：JSON/UTF-8/参数类型或必填字段无效；检查 copies 是否为整数、fields 是否为对象、字段是否为字符串。
+403：API Key 鉴权失败；核对工位和密钥。
+404：未知路由、未知作业回执或旧接口被关闭；检查路径、ID及兼容开关。
+405：HTTP 方法错误；读取用 GET，预览/打印用 POST。
+408：读取请求体超时；检查网络与调用方发送行为。
+409：同 jobId 内容冲突，或原交付不明，或路由阶段模板发生变化；按消息核对原 ID，不能靠新 ID 自动重发。
+413：请求体超过 1 MiB；减小单条输入。
+422：工位/模板/队列映射、业务值、模板哈希、驱动预检、份数或补打关系等校验失败；根据 message 修正后重新预览。
+500：服务内部错误或回执不可读；检查工位控制台及本地回执，不能推断未打印。
+503：工位忙、配置/引擎不匹配、队列不可用、执行超时或交付不明等；结合原 ID 查询与现场核对。
+
+不要仅凭 422 或 503 分类决定重打。特别是发生在提交阶段的网络异常，必须核对原作业状态。日志建议保留 jobId、HTTP 状态、错误分类与时间，避免记录密钥和完整业务内容。
+
+## 12. PowerShell 与 curl 调用示例
+
+下面只示范连接、预览和查询。先将 bearlp_API_KEY 环境变量配置为实际密钥，替换实际地址、模板及字段；不要把密钥硬编码到共享脚本。
+
+PowerShell：
+$base = 'http://192.168.1.50:18190'
+$headers = @{ 'X-bearlp-Key' = $env:bearlp_API_KEY }
+$status = Invoke-RestMethod -Uri "$base/bearlp/v2/status" -Headers $headers
+$catalog = Invoke-RestMethod -Uri "$base/bearlp/v2/templates" -Headers $headers
+$request = @{
+  station = $status.station
+  jobId = 'demo-' + [guid]::NewGuid().ToString('N')
+  templateCode = '自助-资产标签'
+  printerKey = 'main'
+  copies = 1
+  fields = @{ assetId = 'ASSET0001'; owner = '仓库' }
+}
+$body = [Text.Encoding]::UTF8.GetBytes(($request | ConvertTo-Json -Depth 10))
+$preview = Invoke-RestMethod -Method Post -Uri "$base/bearlp/v2/preview" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
+[IO.File]::WriteAllBytes((Join-Path $pwd 'preview.png'), [Convert]::FromBase64String($preview.pngBase64))
+
+核对预览后，将 $request.templateSha256 设置为 $preview.templateSha256，重新序列化 UTF-8 请求体，再向 /bearlp/v2/print 发送一次 POST。此步会真实提交，接入时按自己的业务确认流程触发。保存请求 jobId；查询用：
+$id = [Uri]::EscapeDataString($request.jobId)
+Invoke-RestMethod -Uri "$base/bearlp/v2/jobs/$id" -Headers $headers
+
+Windows 命令提示符中的 curl（PowerShell 请用 curl.exe，变量语法自行按环境调整）：
+curl.exe -H "X-bearlp-Key: %bearlp_API_KEY%" "http://192.168.1.50:18190/bearlp/v2/status"
+curl.exe -X POST -H "X-bearlp-Key: %bearlp_API_KEY%" -H "Content-Type: application/json; charset=utf-8" --data-binary "@preview-request.json" "http://192.168.1.50:18190/bearlp/v2/preview"
+
+preview-request.json 使用第 6 节载荷并保存为 UTF-8。响应 pngBase64 是二进制 PNG 的 Base64，不要直接把整个 JSON 响应当图片保存。
+
+## 13. 旧 CETA 兼容接口
+
+POST /bearlp/preview：旧格式预览。
+POST /bearlp/wip：旧格式单件打印。
+认证头仍为 X-bearlp-Key。仅 legacyEnabled 不为 false 时可用，关闭后返回 404。该路径适用于安装时配置的固定工位/旧厂内码模板，不是任意模板路由接口。
+
+旧请求形状：
+{
+  "station": "<已配置工位>",
+  "jobId": "<唯一作业ID>",
+  "templateCode": "<安装时配置的旧模板编码>",
+  "data": [{
+    "wip": { "wipId": "000123" },
+    "printMaterialCode25": "PN0001",
+    "workOrder": { "belongOrder": { "label": "MO0001" } },
+    "productionDate": "2026-11-25"
+  }]
+}
+
+data 必须恰好一条记录，也兼容序列化为字符串的单条数组。productionDate 可省略，提供时必须 yyyy-MM-dd。三个业务字段为非空字符串，wipId 须能用可打印 ASCII 的 Code 128 表示。旧请求没有 v2 的 printerKey/fields/copies/templateSha256 路由参数；不要把两种请求混合。新对接优先 v2，已有旧系统保持原契约。
+
+## 14. 本机 CLI 与离线调用
+
+以下命令在客户端 Runtime 目录运行；所有输出路径与模板名自行替换。--no-print 明确禁止真实打印。
+
+查看版本与程序路径：
+.\bearlp.exe --version
+列出 EXE 同级 template 下有效编码：
+.\bearlp.exe --list-templates
+
+通用模板业务文件 fields.json 示例：
+{ "assetId": "ASSET0001", "owner": "仓库" }
+
+离线 PNG：
+.\bearlp.exe --template-code "自助-资产标签" --data-file "fields.json" --render "preview.png" --dpi 300 --no-print
+指定目录外的 XML：
+.\bearlp.exe --settings "D:\labels\template.xml" --data-file "fields.json" --render "preview.png" --dpi 203 --no-print
+导出标签尺寸 PDF：
+.\bearlp.exe --template-code "自助-资产标签" --data-file "fields.json" --pdf "labels.pdf" --copies 2 --no-print
+驱动预览，不入队：
+.\bearlp.exe --template-code "自助-资产标签" --data-file "fields.json" --print-preview "driver-preview.png" --printer "<实际队列名>" --no-print
+只读驱动探测：
+.\bearlp.exe --probe --printer "<实际队列名>"
+导出可编辑 XML：
+.\bearlp.exe --template-code "自助-资产标签" --export-xml "D:\labels\资产.xml" --no-print
+
+--data-file 适用于通用对象模板，支持扁平字段、点号嵌套路径和兼容单件 data 数组，值仍须是文本。--template-code 与 --settings 选择一种，不同时使用。PNG/PDF 与设计尺寸有关，驱动预览另按实际队列纸型及可打印范围处理。
+
+实际打印需显式 --print 和实际 --printer，并去掉 --no-print；新系统应先采用离线预览及驱动预检，再接入业务发送动作。--driver-copies 仅适用于相同内容且符合单拼等条件的输出，不应随意用于批量不同记录。通用业务字段输入与旧 --code/--pn/--mo 输入方式不混用。
+
+常见退出码：0 成功；1 参数、数据或运行错误；3 驱动拒绝份数；4 驱动预检在入队前阻止作业。具体失败读取标准错误输出。CLI 没有 HTTP v2 的 jobId 去重保障，不要把失败进程自动循环重启当成可靠打印重试机制。
+
+StationAgent 提供本机只读目录与离线预览入口，需在有合法 station-agent.json、配套 Runtime 与 routes.json 的工位安装目录运行：
+.\StationAgent.exe --check
+.\StationAgent.exe --list-templates
+.\StationAgent.exe --preview-v2 "job.json" "preview.png"
+这些命令不自动完成工位安装或 Windows 权限配置。目录失败提示引擎不匹配时，应成套更新引擎、Agent 和安装包，不要跳过哈希校验。

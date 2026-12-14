@@ -1,0 +1,22 @@
+# 默认识别文本文件，换行交给各平台
+* text=auto
+
+# 脚本与清单按 CRLF 保留，Windows 端直接可执行
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 安装清单与模板校验依赖精确字节，不做换行转换
+/package-manifest.json -text
+/Runtime/template/*.xml -text
+/Install-Station.ps1 -text
+/Configure-Station.ps1 -text
+/Uninstall-Station.ps1 -text
+
+# 二进制资源
+*.exe binary
+*.dll binary
+*.ico binary
+*.png binary
+*.pdf binary
+*.zip binary

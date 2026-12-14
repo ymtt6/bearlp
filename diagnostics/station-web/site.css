@@ -1,0 +1,70 @@
+:root{font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;color:#172b43;background:#f2f5fa;font-size:16px;font-synthesis:none;line-height:1.6;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;min-width:280px}
+button,input,select{font:inherit}
+button{border:1px solid #cfdaea;border-radius:8px;background:#fff;color:#173a70;padding:.65rem 1rem;cursor:pointer;font-weight:600;line-height:1.35}
+button:hover:enabled{background:#edf3ff;border-color:#8daae0}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #8cb8ff;outline-offset:2px}
+.primary{background:#164bbd;color:#fff;border-color:#164bbd}
+.primary:hover:enabled{background:#103c9a;border-color:#103c9a}
+.secondary{background:#f6f9ff}
+.wide{width:100%}
+.topbar{height:72px;background:#15283f;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 max(24px,calc((100vw - 1280px)/2));gap:16px}
+.brand{font-size:1.3rem;font-weight:700;display:flex;align-items:center;gap:12px;white-space:nowrap}
+.brandmark{width:42px;height:42px;object-fit:contain;display:block}
+.product-name{font-size:.875rem;font-weight:400;color:#b9cbe0;border-left:1px solid #53657a;padding-left:14px}
+.quiet-light{background:transparent;border-color:#576b84;color:#e3ecf8;font-size:.875rem}
+.topbar .quiet-light:hover:enabled{background:#273f5c}
+main{max-width:1280px;margin:0 auto;padding:30px 24px 20px}
+.page-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}
+.eyebrow{color:#596d85;font-size:.875rem;margin:0 0 3px}
+h1{font-size:1.75rem;line-height:1.35;margin:0;overflow-wrap:anywhere}
+h2{font-size:1.1rem;line-height:1.5;margin:0;font-weight:700}
+p{margin:0}
+.muted{color:#5b6e86;font-size:.875rem;overflow-wrap:anywhere}
+.connection-state{font-size:.875rem;color:#264f85;background:#e6edf8;padding:7px 12px;border-radius:7px;flex-shrink:0;max-width:45%;overflow-wrap:anywhere}
+.card{background:#fff;border:1px solid #d9e2ef;border-radius:12px;box-shadow:0 2px 7px #16315304}
+.connection-card{padding:16px 22px;margin-bottom:24px}
+summary{cursor:pointer;font-weight:600;color:#29486f}
+.connection-form{padding-top:14px;max-width:880px}
+.key-row{display:flex;gap:12px;align-items:center;margin:6px 0 12px}
+.key-row input{flex:1;min-width:0}
+.workspace{display:grid;grid-template-columns:370px minmax(0,1fr);gap:24px;align-items:start}
+.input-card{padding:22px}
+.card-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}
+fieldset{margin:0;padding:0;border:0;min-width:0}
+label{display:block;font-size:.9rem;font-weight:600;margin:16px 0 6px}
+fieldset>label:first-child{margin-top:0}
+input:not([type=checkbox]),select{width:100%;min-height:43px;border:1px solid #c8d4e5;border-radius:7px;background:#fff;color:#172b43;padding:8px 11px;line-height:1.4}
+input:disabled,select:disabled{background:#f6f8fb;color:#6c7c8f}
+select{appearance:auto;max-width:100%}
+.fields{padding-top:2px}
+.field-key{font-weight:400;display:block;font-size:.8rem;color:#667990}
+#previewButton{margin-top:22px}
+.preview-card{padding:22px;position:sticky;top:20px}
+#previewTarget{text-align:right}
+.preview-canvas{min-height:290px;display:flex;align-items:center;justify-content:center;padding:24px;border:1px solid #e0e7f1;border-radius:8px;background-color:#f5f7fa;background-image:linear-gradient(45deg,#eaf0f7 25%,transparent 25%),linear-gradient(-45deg,#eaf0f7 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eaf0f7 75%),linear-gradient(-45deg,transparent 75%,#eaf0f7 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;overflow:auto}
+#previewPlaceholder{text-align:center;max-width:320px;color:#64758b;font-size:.9rem;background:#f5f7fa;padding:10px}
+#previewImage{max-width:100%;height:auto;object-fit:contain;background:#fff;box-shadow:0 2px 8px #14304e18}
+[hidden]{display:none!important}
+.status-message{font-size:.875rem;margin-top:12px;overflow-wrap:anywhere;color:#49617e;min-height:1.5em}
+.error{color:#ad3030!important}
+.success{color:#17684d!important}
+.submit-area{border-top:1px solid #e6ebf3;margin-top:20px;padding-top:2px}
+.confirmation{display:flex;align-items:flex-start;gap:10px;margin:16px 0;font-size:.875rem;font-weight:400}
+.confirmation input{width:18px;height:18px;margin:2px 0 0;flex-shrink:0;accent-color:#164bbd}
+.queue-note{margin-top:8px}
+.history-card{margin-top:24px;padding:22px}
+.history-card .card-heading{align-items:flex-start;margin-bottom:10px}
+.job-list{list-style:none;margin:0;padding:0}
+.job-row{padding:16px 0;border-top:1px solid #e6ebf3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.job-title{font-size:.9rem;font-weight:600;overflow-wrap:anywhere}
+.job-id{font-family:Consolas,monospace;font-size:.8rem;color:#687b92;overflow-wrap:anywhere}
+.job-detail{font-size:.875rem;color:#5c7089;margin-top:3px;overflow-wrap:anywhere}
+.job-result{font-size:.875rem;color:#3f5878;margin-top:6px;overflow-wrap:anywhere}
+.empty-history{padding:20px 0;color:#6b7e94;font-size:.875rem}
+.page-footer{text-align:center;padding:8px 20px 28px;color:#718096;font-size:.8rem}
+@media(max-width:900px){.workspace{grid-template-columns:310px minmax(0,1fr);gap:18px}.preview-card,.input-card,.history-card{padding:18px}.preview-canvas{padding:14px;min-height:240px}.topbar{padding:0 24px}}
+@media(max-width:720px){.topbar{height:64px;padding:0 16px}.brand{font-size:1.15rem;gap:9px}.product-name{padding-left:10px}.quiet-light{padding:.5rem .6rem}main{padding:22px 16px 16px}.page-heading{align-items:flex-start;margin-bottom:18px;gap:10px}h1{font-size:1.5rem}.connection-state{max-width:42%;padding:6px 9px}.workspace{grid-template-columns:minmax(0,1fr);gap:18px}.preview-card{position:static}.connection-card{padding:14px 18px;margin-bottom:18px}.key-row{flex-wrap:wrap}.key-row input{flex-basis:100%}.key-row button{width:100%}.preview-canvas{min-height:220px}.history-card{margin-top:18px}.history-card .card-heading{flex-wrap:wrap}.job-row{gap:9px}.job-row button{padding:.55rem .7rem}.card-heading{align-items:flex-start}#previewTarget{max-width:62%}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s,border-color .12s}}

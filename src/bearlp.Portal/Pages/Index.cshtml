@@ -1,0 +1,1674 @@
+@page
+@model bearlp.Portal.Pages.IndexModel
+@{
+    ViewData["Title"] = "跨地点标签打印";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href='@Url.Content("~/site.css")' />
+</head>
+<body>
+<header class="bar">
+    <div class="brand">
+        <h1>跨地点标签打印</h1>
+        <p class="sub" id="server-time">正在读取工位状态…</p>
+    </div>
+    <div class="bar-tools">
+        <span class="who" id="who">未登录</span>
+        <button type="button" class="ghost small hidden" id="refresh-scope">刷新状态</button>
+        <button type="button" class="ghost small hidden" id="signout">退出</button>
+    </div>
+</header>
+
+<main>
+    <section class="card" id="signin-card">
+        <h2>登录</h2>
+        <p class="hint">试点账号在服务端由环境注入；正式部署对接现有登录体系。</p>
+        <form id="signin-form" autocomplete="on">
+            <label>用户名<input id="user" name="user" autocomplete="username" required /></label>
+            <label>口令<input id="password" name="password" type="password" autocomplete="current-password" required /></label>
+            <div class="actions"><button type="submit">登录</button></div>
+        </form>
+        <p class="feedback" id="signin-error" role="alert"></p>
+    </section>
+
+    <section class="card hidden" id="order-card">
+        <div class="card-head">
+            <h2>新建作业</h2>
+            <p class="hint" id="scope-hint">工位状态每 20 秒自动刷新，手动刷新同样保留当前选择和已填字段。</p>
+        </div>
+        <div class="order-layout">
+            <div class="order-col">
+                <fieldset class="step" id="step-target">
+                    <legend><span class="step-no">1</span>选择目标</legend>
+                    <div class="grid">
+                        <label>目标工位<select id="station"></select></label>
+                        <label>逻辑队列<select id="printer"></select></label>
+                        <label>模板<select id="template"></select></label>
+                    </div>
+                    <ul class="status-list">
+                        <li><span class="status-label">工位</span><span class="status-text" id="station-status">—</span></li>
+                        <li><span class="status-label">打印机</span><span class="status-text" id="printer-status">—</span></li>
+                        <li><span class="status-label">模板</span><span class="status-text" id="template-status">—</span></li>
+                    </ul>
+                    <p class="feedback" id="scope-feedback" role="status" aria-live="polite"></p>
+                </fieldset>
+
+                <fieldset class="step" id="step-fields">
+                    <legend><span class="step-no">2</span>填写标签</legend>
+                    <div id="fields" class="fields"></div>
+                    <label class="copies">份数<input id="copies" type="number" inputmode="numeric" min="1" max="32767" step="1" value="1" /></label>
+                </fieldset>
+
+                <details class="tech" id="tech">
+                    <summary>模板与提交详情</summary>
+                    <dl class="kv">
+                        <dt>模板编码</dt><dd id="tech-code">—</dd>
+                        <dt>模板哈希</dt><dd class="wrap" id="tech-hash">—</dd>
+                        <dt>提交键</dt><dd class="wrap" id="tech-key">—</dd>
+                        <dt>工位设备</dt><dd class="wrap" id="tech-device">—</dd>
+                    </dl>
+                </details>
+            </div>
+
+            <div class="order-col">
+                <fieldset class="step" id="step-preview">
+                    <legend><span class="step-no">3</span>核对预览</legend>
+                    <p class="hint" id="preview-state">预览由工位现有引擎生成。预览期间改动工位、队列、模板、字段或份数，这次预览立即作废。</p>
+                    <div class="preview-frame">
+                        <img id="preview-img" class="hidden" alt="标签预览" />
+                    </div>
+                    <div class="actions">
+                        <button type="button" id="preview">生成预览</button>
+                        <button type="button" class="ghost hidden" id="preview-zoom" aria-haspopup="dialog">查看大图</button>
+                    </div>
+                </fieldset>
+
+                <fieldset class="step" id="step-submit">
+                    <legend><span class="step-no">4</span>提交</legend>
+                    <div class="submit-bar-inner">
+                        <p class="target-summary" id="target-summary">—</p>
+                        <div class="actions"><button type="button" id="submit" disabled>提交作业</button></div>
+                    </div>
+                    <p class="feedback" id="order-feedback" role="status" aria-live="polite"></p>
+                </fieldset>
+            </div>
+        </div>
+    </section>
+
+    <section class="card hidden" id="jobs-card">
+        <div class="card-head">
+            <h2>作业</h2>
+            <div class="bar-tools">
+                <span class="hint" id="jobs-summary"></span>
+                <button type="button" class="ghost small" id="refresh">刷新</button>
+            </div>
+        </div>
+        <p class="hint">只有可信设备回执或现场人员确认才显示“已确认出纸”；Windows 队列接收不等于实物出纸。</p>
+        <div class="filters" id="filters" role="group" aria-label="作业筛选"></div>
+        <div class="jobs" id="jobs"></div>
+        <p class="hint" id="jobs-empty">还没有作业。</p>
+        <section class="detail hidden" id="detail" aria-live="polite"></section>
+        <p class="feedback" id="jobs-feedback" role="status" aria-live="polite"></p>
+    </section>
+</main>
+
+<dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog" class="dialog-body">
+        <h2 id="confirm-title">现场确认已出纸</h2>
+        <p class="hint">这一步把作业标记为“已确认出纸”，只在现场核对实物标签后使用；它不能替代 Windows 队列回执。</p>
+        <dl class="kv" id="confirm-facts"></dl>
+        <p class="feedback" id="confirm-feedback" role="alert"></p>
+        <div class="dialog-actions">
+            <button type="button" class="ghost" id="confirm-cancel">取消</button>
+            <button type="button" id="confirm-ok">确认已出纸</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="dialog" id="reprint-dialog" aria-labelledby="reprint-title">
+    <form method="dialog" class="dialog-body">
+        <h2 id="reprint-title">补打会新建作业</h2>
+        <p class="hint">补打按原作业的目标和内容创建一个新作业（新 jobId），原作业保留不动；结果需要重新核对。</p>
+        <dl class="kv" id="reprint-facts"></dl>
+        <label class="reason">补打原因（必填）
+            <textarea id="reprint-reason" rows="3" maxlength="500" placeholder="例如：打印缺行，现场核对后补打"></textarea>
+        </label>
+        <p class="feedback" id="reprint-feedback" role="alert"></p>
+        <div class="dialog-actions">
+            <button type="button" class="ghost" id="reprint-cancel">取消</button>
+            <button type="button" id="reprint-ok" disabled>创建补打作业</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="dialog zoom-dialog" id="preview-dialog" aria-labelledby="preview-dialog-title">
+    <div class="dialog-body zoom-body">
+        <div class="zoom-head">
+            <h2 id="preview-dialog-title">预览放大</h2>
+            <div class="zoom-modes" role="group" aria-label="预览缩放方式">
+                <button type="button" class="ghost small" id="zoom-fit" aria-pressed="true">适应窗口</button>
+                <button type="button" class="ghost small" id="zoom-pixel" aria-pressed="false">原图像素</button>
+            </div>
+        </div>
+        <div class="zoom-viewport mode-fit" id="zoom-viewport">
+            <div class="zoom-surface" id="zoom-surface">
+                <img id="zoom-img" alt="标签预览放大图" />
+            </div>
+        </div>
+        <p class="hint" id="zoom-hint">适应窗口：保留宽高比缩放到可见区域。</p>
+        <div class="dialog-actions">
+            <button type="button" class="ghost" id="zoom-close">关闭</button>
+        </div>
+    </div>
+</dialog>
+
+<noscript><p class="noscript">这个页面需要启用 JavaScript 才能预览和提交作业。</p></noscript>
+
+<script>
+(() => {
+    'use strict';
+
+    const PREVIEW_POLL_MS = 1200;
+    const PREVIEW_TIMEOUT_MS = 60000;
+    const SCOPE_REFRESH_MS = 20000;
+    const PREVIEW_IDLE_HINT = '预览由工位现有引擎生成。预览期间改动工位、队列、模板、字段或份数，这次预览立即作废。';
+    const NARROW_QUERY = '(max-width: 720px)';
+    const KEYBOARD_GAP_PX = 140;
+
+    const state = {
+        identity: null,
+        stations: [],
+        scopeAt: null,
+        preview: null,
+        previewSeq: 0,
+        previewBusy: false,
+        submitBusy: false,
+        idempotency: null,
+        idempotencySignature: null,
+        fieldsSignature: null,
+        fieldValues: {},
+        jobs: [],
+        jobsError: null,
+        filter: 'all',
+        detailJobId: null,
+        detailJson: null,
+        actionBusy: false,
+        confirmJobId: null,
+        reprintJobId: null,
+        zoomMode: 'fit',
+        zoomReturnFocus: null,
+        zoomCloseRestore: false,
+        timer: null
+    };
+
+    const $ = id => document.getElementById(id);
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const enc = value => encodeURIComponent(String(value));
+
+    function setFeedback(id, text, kind) {
+        const el = $(id);
+        if (!el) return;
+        el.textContent = text || '';
+        el.className = 'feedback' + (kind ? ' ' + kind : '');
+    }
+
+    function setText(id, text) {
+        const el = $(id);
+        if (el) el.textContent = text;
+    }
+
+    function show(el, visible) {
+        if (el) el.classList.toggle('hidden', !visible);
+    }
+
+    function insideHidden(el) {
+        return !el || typeof el.closest !== 'function' || !!el.closest('.hidden');
+    }
+
+    function focusElement(el) {
+        if (!el || insideHidden(el) || el.disabled || typeof el.focus !== 'function') return false;
+        try {
+            el.focus({ preventScroll: true });
+        } catch (error) {
+            el.focus();
+        }
+        return document.activeElement === el;
+    }
+
+    // ------------------------------------------------------------------ 视口状态
+
+    const narrowMedia = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
+
+    function isNarrow() {
+        if (narrowMedia) return narrowMedia.matches;
+        return (window.innerWidth || 0) <= 720;
+    }
+
+    // 软键盘打开时可视视口明显变矮；窄屏才这么处理，桌面布局不受影响。
+    function keyboardVisible() {
+        if (!isNarrow()) return false;
+        const viewport = window.visualViewport;
+        if (!viewport) return false;
+        const gap = (window.innerHeight || viewport.height) - viewport.height - (viewport.offsetTop || 0);
+        return gap > KEYBOARD_GAP_PX;
+    }
+
+    let barSpaceBusy = false;
+
+    // 底栏固定时可测量高度写入 --submit-bar-space，避免遮挡末尾字段和作业内容。
+    function syncSubmitBarSpace() {
+        if (barSpaceBusy) return;
+        const bar = $('step-submit');
+        if (!bar) return;
+        barSpaceBusy = true;
+        try {
+            const active = !!state.identity && isNarrow() &&
+                !document.body.classList.contains('overlay-open') &&
+                !document.body.classList.contains('keyboard-open');
+            const height = active ? Math.ceil(bar.getBoundingClientRect().height) : 0;
+            document.documentElement.style.setProperty('--submit-bar-space', height + 'px');
+        } finally {
+            barSpaceBusy = false;
+        }
+    }
+
+    function syncOverlayState() {
+        const overlay = !!document.querySelector('dialog[open]');
+        const keyboard = keyboardVisible();
+        document.body.classList.toggle('overlay-open', overlay);
+        document.body.classList.toggle('keyboard-open', keyboard);
+        syncSubmitBarSpace();
+    }
+
+    function formatTime(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function shortHash(value) {
+        return value ? String(value).slice(0, 12) + '…' : '—';
+    }
+
+    function agoText(value) {
+        if (!value) return '没有记录';
+        const diff = Date.now() - new Date(value).getTime();
+        if (!Number.isFinite(diff) || diff < 0) return '刚刚';
+        const minutes = Math.floor(diff / 60000);
+        if (minutes < 1) return '刚刚';
+        if (minutes < 60) return minutes + ' 分钟前';
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return hours + ' 小时前';
+        return Math.floor(hours / 24) + ' 天前';
+    }
+
+    async function api(path, options = {}) {
+        const response = await fetch(path, Object.assign({ credentials: 'same-origin' }, options));
+        let body = null;
+        const type = response.headers.get('content-type') || '';
+        if (type.includes('json')) body = await response.json().catch(() => null);
+        if (!response.ok) {
+            const error = new Error((body && body.message) || ('HTTP ' + response.status));
+            error.status = response.status;
+            throw error;
+        }
+        return body;
+    }
+
+    // ------------------------------------------------------------------ 表单模型
+
+    function readFields() {
+        const values = {};
+        document.querySelectorAll('#fields input[data-name]').forEach(input => {
+            values[input.dataset.name] = input.value.trim();
+        });
+        return values;
+    }
+
+    function stableFields(fields) {
+        const ordered = {};
+        Object.keys(fields).sort().forEach(key => { ordered[key] = fields[key]; });
+        return ordered;
+    }
+
+    function copiesValue() {
+        const raw = Number($('copies').value);
+        if (!Number.isFinite(raw) || raw < 1) return 1;
+        return Math.min(Math.floor(raw), 32767);
+    }
+
+    function stationById(id) {
+        return state.stations.find(s => s.stationId === id) || null;
+    }
+
+    function selectedStation() {
+        return stationById($('station').value);
+    }
+
+    function selectedQueue() {
+        const station = selectedStation();
+        if (!station) return null;
+        return station.queues.find(q => q.printerKey === $('printer').value) || null;
+    }
+
+    function selectedTemplate() {
+        const station = selectedStation();
+        if (!station) return null;
+        const code = $('template').value;
+        return station.templates.find(t => t.templateCode === code && t.published) || null;
+    }
+
+    // 预览与提交都以这份快照为准；任何一项变化都会让签名不同。
+    function formSnapshot() {
+        const station = selectedStation();
+        const template = selectedTemplate();
+        const snapshot = {
+            stationId: station ? station.stationId : ($('station').value || ''),
+            printerKey: $('printer').value || '',
+            templateCode: $('template').value || '',
+            templateSha256: template ? template.templateSha256 : null,
+            copies: copiesValue(),
+            fields: stableFields(readFields())
+        };
+        snapshot.signature = JSON.stringify(snapshot);
+        return snapshot;
+    }
+
+    function targetCheck() {
+        const station = selectedStation();
+        if (!station) return { ok: false, message: '所选工位已失效或被移出授权范围，请重新选择工位。' };
+        if (!station.enabled) return { ok: false, message: '该工位已被撤销，不能继续提交作业。' };
+        if (!station.online) {
+            return { ok: false, message: '工位“' + station.name + '”当前离线（最近在线 ' + agoText(station.lastSeenAt) + '），恢复在线后再预览或提交。' };
+        }
+        const queue = selectedQueue();
+        if (!queue) return { ok: false, message: '该工位没有这个逻辑队列，可能已被移除，请重新选择打印机。' };
+        if (!queue.available) return { ok: false, message: '打印机“' + queue.printerName + '”当前不可用，等工位恢复可用后再提交。' };
+        const template = selectedTemplate();
+        if (!template) return { ok: false, message: '所选模板未发布或已被移除，先让管理员发布模板版本。' };
+        if (!template.templateSha256) return { ok: false, message: '模板还没有发布哈希，先由管理员发布。' };
+        return { ok: true, station, queue, template };
+    }
+
+    // ------------------------------------------------------------------ 下拉与字段
+
+    function syncSelect(select, options) {
+        const signature = JSON.stringify(options);
+        if (select.dataset.signature === signature) return;
+        const hadFocus = document.activeElement === select;
+        const previous = select.value;
+        select.dataset.signature = signature;
+        select.innerHTML = '';
+        for (const option of options) {
+            const el = document.createElement('option');
+            el.value = option.value;
+            el.textContent = option.label;
+            el.title = option.label;
+            select.appendChild(el);
+        }
+        const present = options.some(option => option.value === previous);
+        if (previous && !present) {
+            // 目标失效时保留原值并显式标出，页面不会自动切到别的工位或打印机。
+            const stale = document.createElement('option');
+            stale.value = previous;
+            stale.textContent = previous + '（已失效）';
+            stale.title = '该目标已不可用；请重新选择。';
+            stale.disabled = true;
+            select.appendChild(stale);
+            select.value = previous;
+        } else if (previous) {
+            select.value = previous;
+        }
+        if (hadFocus) select.focus({ preventScroll: true });
+    }
+
+    function renderStations() {
+        const stations = state.stations.filter(s => s.enabled);
+        syncSelect($('station'), stations.map(s => ({
+            value: s.stationId,
+            label: s.name + '（' + s.siteId + '）' + (s.online ? '' : ' · 离线')
+        })));
+        renderPrinters();
+    }
+
+    function renderPrinters() {
+        const station = selectedStation();
+        const queues = station ? station.queues : [];
+        syncSelect($('printer'), queues.map(q => ({
+            value: q.printerKey,
+            label: q.printerName + (q.available ? '' : ' · 不可用')
+        })));
+        renderTemplates();
+    }
+
+    function renderTemplates() {
+        const station = selectedStation();
+        const templates = station ? station.templates.filter(t => t.published) : [];
+        syncSelect($('template'), templates.map(t => ({
+            value: t.templateCode,
+            label: t.templateCode + (t.fields && t.fields.length ? ' · ' + t.fields.length + ' 个字段' : '')
+        })));
+        renderFields(false);
+    }
+
+    function renderFields(force) {
+        const template = selectedTemplate();
+        const names = template ? (template.fields || []) : [];
+        const signature = template
+            ? template.templateCode + '|' + template.templateSha256 + '|' + names.join('\u001f')
+            : 'none';
+        if (!force && signature === state.fieldsSignature && $('fields').childElementCount > 0) return;
+        state.fieldsSignature = signature;
+        const container = $('fields');
+        container.innerHTML = '';
+        if (!template) {
+            const note = document.createElement('p');
+            note.className = 'hint';
+            note.textContent = '该工位没有可用的已发布模板；先由管理员发布模板哈希。';
+            container.appendChild(note);
+            return;
+        }
+        if (names.length === 0) {
+            const note = document.createElement('p');
+            note.className = 'hint';
+            note.textContent = '该模板没有需要填写的字段，可以直接预览。';
+            container.appendChild(note);
+            return;
+        }
+        for (const name of names) {
+            const label = document.createElement('label');
+            label.className = 'field';
+            const caption = document.createElement('span');
+            caption.className = 'field-name wrap';
+            caption.textContent = name;
+            caption.title = name;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.dataset.name = name;
+            input.maxLength = 500;
+            input.autocomplete = 'off';
+            input.value = state.fieldValues[name] || '';
+            label.appendChild(caption);
+            label.appendChild(input);
+            container.appendChild(label);
+        }
+    }
+
+    // ------------------------------------------------------------------ 状态显示
+
+    function setStatus(id, text, kind) {
+        const el = $(id);
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'status-text' + (kind ? ' ' + kind : '');
+    }
+
+    function renderStationStatus() {
+        const station = selectedStation();
+        if (!station) {
+            setStatus('station-status', '没有可用的工位，先由管理员登记并恢复工位。', 'bad');
+            setStatus('printer-status', '—', '');
+            setStatus('template-status', '—', '');
+            return;
+        }
+        const last = station.lastSeenAt
+            ? '最近心跳 ' + formatTime(station.lastSeenAt) + '（' + agoText(station.lastSeenAt) + '）'
+            : '还没有心跳记录';
+        setStatus('station-status',
+            (station.online ? '在线' : '离线') + ' · ' + last + (station.enabled ? '' : ' · 已被撤销'),
+            station.online ? 'ok' : 'bad');
+
+        const queue = selectedQueue();
+        if (!queue) setStatus('printer-status', '该工位没有这个队列。', 'bad');
+        else setStatus('printer-status',
+            queue.printerName + ' · ' + (queue.available ? '可用' : '不可用（工位离线或队列异常）'),
+            queue.available ? 'ok' : 'warn');
+
+        const template = selectedTemplate();
+        if (!template) setStatus('template-status', '未发布或已移除。', 'bad');
+        else setStatus('template-status',
+            template.templateCode + ' · 版本 ' + shortHash(template.templateSha256) +
+            (template.publishedAt ? ' · 发布 ' + formatTime(template.publishedAt) : ''),
+            'ok');
+    }
+
+    function renderScopeNotice() {
+        const station = selectedStation();
+        if (station) {
+            const queue = selectedQueue();
+            const template = selectedTemplate();
+            if (!queue) {
+                setFeedback('scope-feedback', '所选打印机已不在这个工位上，请重新选择（页面不会自动切换）。', 'bad');
+            } else if (!template) {
+                setFeedback('scope-feedback', '所选模板未发布或已被移除，请重新选择。', 'bad');
+            } else if (!station.online) {
+                setFeedback('scope-feedback', '工位当前离线，恢复在线后才能预览和提交。', 'warn');
+            } else if (!queue.available) {
+                setFeedback('scope-feedback', '打印机当前不可用，等工位恢复队列后再提交。', 'warn');
+            } else {
+                setFeedback('scope-feedback', '');
+            }
+            return;
+        }
+        if ($('station').value) {
+            setFeedback('scope-feedback', '所选工位已失效或被移出授权范围，页面没有自动切换，请重新选择工位。', 'bad');
+        } else {
+            setFeedback('scope-feedback', '没有可用的工位，先让管理员登记并恢复工位。', 'bad');
+        }
+    }
+
+    function renderTargetSummary() {
+        const station = selectedStation();
+        const queue = selectedQueue();
+        const template = selectedTemplate();
+        const parts = [
+            '工位 ' + (station ? station.name : '—'),
+            '打印机 ' + (queue ? queue.printerName : '—'),
+            '份数 ' + copiesValue()
+        ];
+        if (template) parts.push('模板 ' + template.templateCode);
+        setText('target-summary', parts.join(' · '));
+        // 长名称换行会改变底栏高度，重新测量留出空间。
+        syncSubmitBarSpace();
+    }
+
+    function renderTemplateDetails() {
+        const station = selectedStation();
+        const template = selectedTemplate();
+        setText('tech-code', template ? template.templateCode : '—');
+        setText('tech-hash', template && template.templateSha256 ? template.templateSha256 : '—');
+        setText('tech-device', station
+            ? station.name + ' · 设备 ' + (station.deviceId || '—') + ' · 引擎 ' + (station.engineVersion || '未上报')
+            : '—');
+    }
+
+    // ------------------------------------------------------------------ 预览与提交
+
+    // 只有“同一轮预览、内容未变”的预览才能放大或提交。
+    function previewReady() {
+        const preview = state.preview;
+        if (!preview) return false;
+        if (preview.token !== state.previewSeq) return false;
+        return formSnapshot().signature === preview.snapshot.signature;
+    }
+
+    function syncZoomButton() {
+        const img = $('preview-img');
+        const hasImage = !!img && !img.classList.contains('hidden') && !!img.getAttribute('src');
+        show($('preview-zoom'), hasImage && previewReady());
+    }
+
+    function setPreviewIdle(message) {
+        state.previewSeq += 1;
+        state.preview = null;
+        $('submit').disabled = true;
+        const img = $('preview-img');
+        img.classList.add('hidden');
+        img.removeAttribute('src');
+        // 预览被清除时同步关闭放大弹窗并清掉旧图，避免继续看到过期预览。
+        closePreviewZoom(false);
+        syncZoomButton();
+        setText('preview-state', message || PREVIEW_IDLE_HINT);
+    }
+
+    function dropPreview(message, feedback, kind) {
+        setPreviewIdle(message);
+        if (feedback) setFeedback('order-feedback', feedback, kind);
+    }
+
+    function onFormChanged() {
+        const hadPreview = !!state.preview || state.previewBusy;
+        setPreviewIdle('内容已修改，请重新预览。');
+        if (hadPreview) setFeedback('order-feedback', '内容已修改：上一次预览已作废，重新预览后才能提交。', 'warn');
+        renderTargetSummary();
+        renderStationStatus();
+        renderTemplateDetails();
+    }
+
+    function updateSubmitState() {
+        const ok = !state.submitBusy && previewReady();
+        $('submit').disabled = !ok;
+        syncZoomButton();
+    }
+
+    function newIdempotencyKey() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID().replace(/-/g, '');
+        }
+        return String(Date.now()) + Math.random().toString(16).slice(2, 10);
+    }
+
+    async function doPreview() {
+        if (state.previewBusy) return;
+        setFeedback('order-feedback', '');
+        const token = ++state.previewSeq;
+        state.preview = null;
+        // 重新渲染期间旧预览不再是有效预览，放大弹窗一并收起。
+        closePreviewZoom(false);
+        syncZoomButton();
+        $('submit').disabled = true;
+        $('preview').disabled = true;
+        state.previewBusy = true;
+        setText('preview-state', '正在刷新工位状态并核对目标…');
+        try {
+            await refreshScope();
+            if (state.previewSeq !== token) return;
+            const check = targetCheck();
+            if (!check.ok) {
+                setPreviewIdle(check.message);
+                setFeedback('order-feedback', check.message, 'bad');
+                return;
+            }
+            const values = readFields();
+            const missing = Object.keys(values).filter(name => !values[name]);
+            if (missing.length > 0) {
+                const message = '先填写必填字段：' + missing.join('、');
+                setPreviewIdle(message);
+                setFeedback('order-feedback', message, 'bad');
+                return;
+            }
+            const snapshot = formSnapshot();
+            if (state.previewSeq !== token) return;
+            setText('preview-state', '正在由工位引擎渲染预览…');
+            const created = await api('/api/portal/previews', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    stationId: snapshot.stationId,
+                    printerKey: snapshot.printerKey,
+                    templateCode: snapshot.templateCode,
+                    fields: snapshot.fields,
+                    copies: snapshot.copies
+                })
+            });
+            if (state.previewSeq !== token) return;
+            const deadline = Date.now() + PREVIEW_TIMEOUT_MS;
+            while (Date.now() < deadline) {
+                const view = await api('/api/portal/previews/' + enc(created.previewId));
+                if (state.previewSeq !== token) return;
+                if (view.state === 'ready') {
+                    acceptPreview(token, snapshot, view);
+                    return;
+                }
+                if (view.state === 'expired') {
+                    const message = '预览请求已过期，工位可能离线或排队过长，请重新预览。';
+                    setPreviewIdle(message);
+                    setFeedback('order-feedback', message, 'warn');
+                    return;
+                }
+                await sleep(PREVIEW_POLL_MS);
+            }
+            const timeout = '工位没有在时限内返回预览，检查连接器是否在线后重试。';
+            setPreviewIdle(timeout);
+            setFeedback('order-feedback', timeout, 'bad');
+        } catch (error) {
+            if (state.previewSeq === token) {
+                const message = '预览失败：' + error.message;
+                setPreviewIdle(message);
+                setFeedback('order-feedback', message, 'bad');
+            }
+        } finally {
+            state.previewBusy = false;
+            $('preview').disabled = false;
+            updateSubmitState();
+            renderTargetSummary();
+        }
+    }
+
+    function acceptPreview(token, snapshot, view) {
+        if (state.previewSeq !== token) return;
+        if (formSnapshot().signature !== snapshot.signature) {
+            dropPreview('预览返回前内容已改变，需要重新预览。',
+                '预览请求发出后工位、队列、模板、字段或份数变了：旧结果没有应用，也没有解锁提交，请重新预览。', 'warn');
+            return;
+        }
+        if (view.templateSha256 !== snapshot.templateSha256) {
+            const message = '工位模板版本与预览请求不一致（发布哈希已变化），请重新预览。';
+            dropPreview(message, message, 'bad');
+            return;
+        }
+        state.preview = { previewId: view.previewId, snapshot, sha: view.templateSha256, token };
+        const img = $('preview-img');
+        img.src = 'data:image/png;base64,' + view.pngBase64;
+        img.classList.remove('hidden');
+        setText('preview-state', '预览已生成：' + snapshot.copies + ' 份 · 模板哈希 ' + shortHash(view.templateSha256));
+        updateSubmitState();
+        setFeedback('order-feedback', '预览已生成，核对无误后提交。', 'ok');
+    }
+
+    async function doSubmit() {
+        if (state.submitBusy) return;
+        setFeedback('order-feedback', '');
+        const preview = state.preview;
+        if (!preview || preview.token !== state.previewSeq) {
+            setFeedback('order-feedback', '提交前必须先完成预览。', 'bad');
+            setPreviewIdle('还没有有效预览。');
+            return;
+        }
+        if (formSnapshot().signature !== preview.snapshot.signature) {
+            dropPreview('内容已变化，需要重新预览。', '内容已变化：这次预览作废，重新预览后才能提交。', 'warn');
+            return;
+        }
+        state.submitBusy = true;
+        $('submit').disabled = true;
+        $('preview').disabled = true;
+        setText('preview-state', '正在核对目标并提交…');
+        try {
+            await refreshScope();
+            const check = targetCheck();
+            if (!check.ok) {
+                const message = '目标已变化，不能提交：' + check.message;
+                dropPreview(message, message, 'bad');
+                return;
+            }
+            if (check.template.templateSha256 !== preview.snapshot.templateSha256) {
+                const message = '模板在这段时间换了新版本，旧预览作废，请重新预览。';
+                dropPreview(message, message, 'warn');
+                return;
+            }
+            if (formSnapshot().signature !== preview.snapshot.signature) {
+                dropPreview('提交前内容发生变化，请重新预览。', '提交前内容发生变化：没有发出提交，请重新预览。', 'warn');
+                return;
+            }
+            if (state.idempotencySignature !== preview.snapshot.signature) {
+                state.idempotency = newIdempotencyKey();
+                state.idempotencySignature = preview.snapshot.signature;
+            }
+            setText('tech-key', state.idempotency + '（同内容重试复用）');
+            const result = await api('/api/portal/jobs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Idempotency-Key': state.idempotency },
+                body: JSON.stringify({
+                    stationId: preview.snapshot.stationId,
+                    printerKey: preview.snapshot.printerKey,
+                    templateCode: preview.snapshot.templateCode,
+                    templateSha256: preview.sha,
+                    fields: preview.snapshot.fields,
+                    copies: preview.snapshot.copies
+                })
+            });
+            const job = result && result.job;
+            const jobId = job ? job.jobId : '—';
+            setFeedback('order-feedback', result.duplicate
+                ? '同一个提交键已存在，沿用原作业 ' + jobId + '。'
+                : '已提交作业 ' + jobId + '，等待工位领取。', 'ok');
+            setText('preview-state', result.duplicate ? '已沿用原作业 ' + jobId : '已提交作业 ' + jobId);
+            state.preview = null;
+            state.previewSeq += 1;
+            state.idempotency = null;
+            state.idempotencySignature = null;
+            setText('tech-key', '—');
+            $('preview-img').classList.add('hidden');
+            $('preview-img').removeAttribute('src');
+            closePreviewZoom(false);
+            syncZoomButton();
+            $('submit').disabled = true;
+            await loadJobs();
+            if (job) await showDetail(job.jobId);
+        } catch (error) {
+            if (error.status) {
+                if (error.status === 409) {
+                    state.idempotency = null;
+                    state.idempotencySignature = null;
+                }
+                const message = '提交被服务端拒绝：' + error.message;
+                dropPreview(message, message + ' 核对目标与模板版本后重新预览。', 'bad');
+            } else {
+                setFeedback('order-feedback', '提交失败：' + error.message +
+                    '（网络异常，再次提交会用同一个提交键重试）', 'bad');
+            }
+        } finally {
+            state.submitBusy = false;
+            $('preview').disabled = false;
+            updateSubmitState();
+        }
+    }
+
+    // ------------------------------------------------------------------ 预览放大弹窗
+
+    const ZOOM_HINTS = {
+        fit: '适应窗口：保留宽高比缩放到可见区域，适合整体核对版式。',
+        pixel: '原图像素：按工位渲染的像素 1:1 显示（与纸面毫米尺寸无关），在弹窗内滚动核对条码数字和小字。'
+    };
+
+    function setZoomMode(mode) {
+        state.zoomMode = mode === 'pixel' ? 'pixel' : 'fit';
+        const viewport = $('zoom-viewport');
+        const fit = state.zoomMode === 'fit';
+        viewport.classList.toggle('mode-fit', fit);
+        viewport.classList.toggle('mode-pixel', !fit);
+        $('zoom-fit').setAttribute('aria-pressed', fit ? 'true' : 'false');
+        $('zoom-pixel').setAttribute('aria-pressed', fit ? 'false' : 'true');
+        viewport.scrollTop = 0;
+        viewport.scrollLeft = 0;
+        setText('zoom-hint', ZOOM_HINTS[state.zoomMode]);
+    }
+
+    function clearZoomImage() {
+        const img = $('zoom-img');
+        if (img) img.removeAttribute('src');
+        const viewport = $('zoom-viewport');
+        if (viewport) {
+            viewport.scrollTop = 0;
+            viewport.scrollLeft = 0;
+        }
+    }
+
+    function restoreZoomFocus() {
+        const previous = state.zoomReturnFocus;
+        state.zoomReturnFocus = null;
+        if (focusElement(previous)) return;
+        if (focusElement($('preview-zoom'))) return;
+        focusElement($('preview'));
+    }
+
+    function finishZoomClose() {
+        const restore = state.zoomCloseRestore;
+        state.zoomCloseRestore = false;
+        clearZoomImage();
+        if (!restore) state.zoomReturnFocus = null;
+        syncOverlayState();
+        if (restore) restoreZoomFocus();
+    }
+
+    function openPreviewZoom() {
+        if (!previewReady()) {
+            setFeedback('order-feedback', '预览已失效，重新预览后才能放大核对。', 'warn');
+            syncZoomButton();
+            return;
+        }
+        const dialog = $('preview-dialog');
+        const src = $('preview-img').getAttribute('src');
+        if (!dialog || !src) return;
+        const active = document.activeElement;
+        state.zoomReturnFocus = active && active !== document.body ? active : $('preview-zoom');
+        $('zoom-img').src = src;
+        setZoomMode('fit');
+        if (typeof dialog.showModal === 'function') {
+            if (!dialog.open) dialog.showModal();
+        } else {
+            dialog.setAttribute('open', '');
+        }
+        syncOverlayState();
+        focusElement($('zoom-fit'));
+    }
+
+    function closePreviewZoom(restoreFocus) {
+        const dialog = $('preview-dialog');
+        if (!dialog) return;
+        const wasOpen = !!dialog.open;
+        if (!wasOpen && !$('zoom-img').getAttribute('src')) {
+            // 弹窗没开、也没有旧图：不必每次按键都触碰布局。
+            state.zoomReturnFocus = null;
+            state.zoomCloseRestore = false;
+            return;
+        }
+        state.zoomCloseRestore = wasOpen && !!restoreFocus;
+        if (wasOpen) {
+            if (typeof dialog.close === 'function') dialog.close('cancel');
+            else dialog.removeAttribute('open');
+        }
+        if (!dialog.open) finishZoomClose();
+    }
+
+    // ------------------------------------------------------------------ 范围与状态刷新
+
+    async function refreshScope() {
+        const scope = await api('/api/portal/scope');
+        applyScope(scope);
+    }
+
+    function applyScope(scope) {
+        state.identity = {
+            user: scope.user, name: scope.name, role: scope.role, sites: scope.sites || []
+        };
+        state.stations = Array.isArray(scope.stations) ? scope.stations : [];
+        state.scopeAt = scope.serverTime || new Date().toISOString();
+        renderIdentity();
+        renderStations();
+        renderStationStatus();
+        renderScopeNotice();
+        renderTemplateDetails();
+        renderTargetSummary();
+        revalidatePreview();
+        setText('server-time', '服务时间 ' + formatTime(state.scopeAt) + ' · 状态自动刷新');
+        setText('scope-hint', '工位状态每 20 秒自动刷新 · 最近刷新 ' +
+            new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '；手动刷新同样保留当前选择和已填字段。');
+    }
+
+    function revalidatePreview() {
+        const preview = state.preview;
+        if (!preview) return;
+        const check = targetCheck();
+        if (!check.ok) {
+            dropPreview('目标已变化：' + check.message, '目标已变化：' + check.message, 'bad');
+            return;
+        }
+        if (check.template.templateSha256 !== preview.snapshot.templateSha256) {
+            const message = '模板已换版（发布哈希变化），旧预览作废，请重新预览。';
+            dropPreview(message, message, 'warn');
+            return;
+        }
+        if (formSnapshot().signature !== preview.snapshot.signature) {
+            dropPreview('内容与预览不一致，请重新预览。');
+        }
+    }
+
+    function renderIdentity() {
+        const signed = !!state.identity;
+        show($('signin-card'), !signed);
+        show($('order-card'), signed);
+        show($('jobs-card'), signed);
+        show($('signout'), signed);
+        show($('refresh-scope'), signed);
+        setText('who', signed ? state.identity.name + '（' + state.identity.role + '）' : '未登录');
+        // 未登录时不显示底栏，也不需要为底栏留空间。
+        syncOverlayState();
+    }
+
+    // ------------------------------------------------------------------ 作业列表
+
+    const ATTENTION_STATES = ['uncertain', 'failed', 'expired'];
+    // 「需处理」的唯一判断：站端对账信号（awaitingReconcile）或明确异常状态。
+    // 筛选、计数、行高亮和卡片样式统一走这里，避免三处口径不一致。
+    function needsAttention(job) {
+        if (!job) return false;
+        if (job.awaitingReconcile === true) return true;
+        return ATTENTION_STATES.includes(job.state);
+    }
+
+    const ACTIVE_STATES = ['pending', 'claimed', 'authorized', 'submitted'];
+    const FILTERS = [
+        { id: 'all', label: '全部' },
+        { id: 'attention', label: '需处理' },
+        { id: 'active', label: '进行中' },
+        { id: 'delivered', label: '已确认出纸' }
+    ];
+
+    const EVENT_LABELS = {
+        created: '创建作业',
+        claimed: '工位领取',
+        authorized: '发出执行授权',
+        'queue-accepted': 'Windows 队列已接收',
+        'device-feedback': '设备反馈已出纸',
+        'onsite-confirmed': '现场确认已出纸',
+        'reconcile-result': '站端对账结果',
+        failed: '明确失败',
+        uncertain: '结果不明，待人工核对',
+        expired: '作业过期',
+        'reprint-created': '补打创建'
+    };
+
+    const SOURCE_LABELS = {
+        portal: '门户',
+        'windows-queue': 'Windows 队列',
+        device: '工位设备',
+        onsite: '现场人员',
+        station: '工位'
+    };
+
+    function chipText(job) {
+        let text = job.stateText || job.state;
+        if (job.awaitingReconcile) text += ' · 工位失联待对账';
+        if (job.state === 'delivered' && job.deliverySource) {
+            text += job.deliverySource === 'onsite' ? '（现场确认）' : '（设备反馈）';
+        }
+        return text;
+    }
+
+    function matchesFilter(job, filter) {
+        if (filter === 'attention') return needsAttention(job);
+        if (filter === 'active') return ACTIVE_STATES.includes(job.state);
+        if (filter === 'delivered') return job.state === 'delivered';
+        return true;
+    }
+
+    function filteredJobs() {
+        return state.jobs.filter(job => matchesFilter(job, state.filter));
+    }
+
+    function filterCount(id) {
+        return state.jobs.filter(job => matchesFilter(job, id)).length;
+    }
+
+    function buildFilters() {
+        const container = $('filters');
+        if (container.childElementCount > 0) return;
+        for (const filter of FILTERS) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'filter';
+            button.dataset.filter = filter.id;
+            button.setAttribute('aria-pressed', filter.id === state.filter ? 'true' : 'false');
+            const label = document.createElement('span');
+            label.textContent = filter.label;
+            const count = document.createElement('span');
+            count.className = 'count';
+            count.dataset.count = filter.id;
+            count.textContent = '0';
+            button.appendChild(label);
+            button.appendChild(document.createTextNode(' '));
+            button.appendChild(count);
+            button.addEventListener('click', () => {
+                state.filter = filter.id;
+                updateFilterButtons();
+                renderJobs();
+            });
+            container.appendChild(button);
+        }
+    }
+
+    function updateFilterButtons() {
+        document.querySelectorAll('#filters .filter').forEach(button => {
+            const active = button.dataset.filter === state.filter;
+            button.setAttribute('aria-pressed', active ? 'true' : 'false');
+            const count = button.querySelector('.count');
+            if (count) count.textContent = String(filterCount(button.dataset.filter));
+        });
+    }
+
+    function jobFacts(job) {
+        const station = stationById(job.stationId);
+        const queue = station ? station.queues.find(q => q.printerKey === job.printerKey) : null;
+        return [
+            ['目标工位', station ? station.name + '（站点 ' + station.siteId + '）' : job.stationId],
+            ['打印机', queue ? queue.printerName + '（' + job.printerKey + '）' : job.printerKey],
+            ['模板', job.templateCode + ' · 版本 ' + shortHash(job.templateSha256)],
+            ['份数', job.copies + ' 份'],
+            ['当前状态', chipText(job)],
+            ['作业', job.jobId]
+        ];
+    }
+
+    function fillFacts(list, rows) {
+        list.innerHTML = '';
+        for (const row of rows) {
+            const dt = document.createElement('dt');
+            dt.textContent = row[0];
+            const dd = document.createElement('dd');
+            dd.className = 'wrap';
+            dd.textContent = row[1];
+            list.appendChild(dt);
+            list.appendChild(dd);
+        }
+    }
+
+    function buildJobRow(job) {
+        const row = document.createElement('article');
+        row.className = 'job';
+        row.dataset.jobId = job.jobId;
+
+        const head = document.createElement('div');
+        head.className = 'job-head';
+        const titleBox = document.createElement('div');
+        titleBox.className = 'job-title';
+        const code = document.createElement('strong');
+        code.className = 'job-code wrap';
+        code.dataset.role = 'code';
+        const sub = document.createElement('span');
+        sub.className = 'job-sub wrap';
+        sub.dataset.role = 'sub';
+        titleBox.appendChild(code);
+        titleBox.appendChild(sub);
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.dataset.role = 'chip';
+        head.appendChild(titleBox);
+        head.appendChild(chip);
+        row.appendChild(head);
+
+        const meta = document.createElement('p');
+        meta.className = 'job-meta hint wrap';
+        meta.dataset.role = 'meta';
+        row.appendChild(meta);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        for (const spec of [
+            { action: 'detail', label: '查看详情' },
+            { action: 'confirm', label: '现场确认出纸' },
+            { action: 'reprint', label: '补打（新作业）' }
+        ]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'ghost small';
+            button.dataset.action = spec.action;
+            button.textContent = spec.label;
+            actions.appendChild(button);
+        }
+        row.appendChild(actions);
+        updateJobRow(row, job);
+        return row;
+    }
+
+    function updateJobRow(row, job) {
+        const title = row.querySelector('[data-role="code"]');
+        const sub = row.querySelector('[data-role="sub"]');
+        const chip = row.querySelector('[data-role="chip"]');
+        const meta = row.querySelector('[data-role="meta"]');
+        title.textContent = job.templateCode;
+        title.title = job.templateCode;
+        sub.textContent = '工位 ' + job.stationId + ' · 队列 ' + job.printerKey + ' · ' + job.copies + ' 份';
+        chip.textContent = chipText(job);
+        const attention = needsAttention(job);
+        chip.className = 'chip s-' + job.state + (attention ? ' attention' : '');
+        meta.textContent = '作业 ' + job.jobId + ' · 提交 ' + job.submittedBy + ' · ' +
+            formatTime(job.createdAt) + ' · 到期 ' + formatTime(job.expiresAt);
+        row.classList.toggle('is-attention', attention);
+        row.classList.toggle('is-delivered', job.state === 'delivered');
+        const confirm = row.querySelector('[data-action="confirm"]');
+        const reprint = row.querySelector('[data-action="reprint"]');
+        show(confirm, ['authorized', 'submitted', 'uncertain'].includes(job.state));
+        show(reprint, ['submitted', 'delivered', 'uncertain', 'failed', 'expired'].includes(job.state));
+    }
+
+    // 自动刷新会重建卡片内容；记录仍存在的焦点目标，刷新后放回原处。
+    function focusSnapshot() {
+        const active = document.activeElement;
+        if (!active || active === document.body || typeof active.closest !== 'function') return null;
+        const key = active.dataset ? (active.dataset.action || active.dataset.focusKey || '') : '';
+        const row = active.closest('#jobs .job');
+        if (row && key) return { scope: 'job', jobId: row.dataset.jobId, key };
+        if (active.closest('#detail') && key) return { scope: 'detail', key };
+        return null;
+    }
+
+    function restoreFocusSnapshot(snapshot) {
+        if (!snapshot) return;
+        let target = null;
+        if (snapshot.scope === 'job') {
+            const row = Array.from(document.querySelectorAll('#jobs .job'))
+                .find(candidate => candidate.dataset.jobId === snapshot.jobId);
+            if (row) target = row.querySelector('[data-action="' + snapshot.key + '"]');
+        } else if (snapshot.scope === 'detail') {
+            target = $('detail').querySelector('[data-focus-key="' + snapshot.key + '"]');
+        }
+        if (target) focusElement(target);
+    }
+
+    function renderJobs() {
+        const snapshot = focusSnapshot();
+        const container = $('jobs');
+        const visible = filteredJobs();
+        const wanted = new Set(visible.map(job => job.jobId));
+        for (const row of Array.from(container.children)) {
+            if (!wanted.has(row.dataset.jobId)) row.remove();
+        }
+        visible.forEach((job, index) => {
+            let row = Array.from(container.children).find(r => r.dataset.jobId === job.jobId);
+            if (!row) {
+                row = buildJobRow(job);
+            } else {
+                updateJobRow(row, job);
+            }
+            const current = container.children[index];
+            if (current !== row) container.insertBefore(row, current || null);
+        });
+        show($('jobs-empty'), visible.length === 0);
+        if (state.jobs.length === 0) setText('jobs-empty', '还没有作业。');
+        else setText('jobs-empty', '当前筛选下没有作业。');
+        updateFilterButtons();
+        const attention = filterCount('attention');
+        setText('jobs-summary', state.jobs.length === 0
+            ? '共 0 条'
+            : '共 ' + state.jobs.length + ' 条 · 需处理 ' + attention + ' 条');
+        restoreFocusSnapshot(snapshot);
+    }
+
+    async function loadJobs() {
+        let data;
+        try {
+            data = await api('/api/portal/jobs');
+        } catch (error) {
+            state.jobsError = error.message;
+            setFeedback('jobs-feedback', '作业列表加载失败：' + error.message +
+                '（保留上一次结果，稍后自动重试）', 'bad');
+            return;
+        }
+        // 自动刷新只替换数据，保留当前筛选、卡片节点和仍存在的焦点。
+        state.jobs = Array.isArray(data.jobs) ? data.jobs : [];
+        state.jobsError = null;
+        buildFilters();
+        renderJobs();
+        if (!state.detailJobId) return;
+        try {
+            await refreshDetail(state.detailJobId);
+        } catch (error) {
+            setFeedback('jobs-feedback', '作业详情暂时读取不到：' + error.message + '（列表与当前筛选保留）', 'warn');
+        }
+    }
+
+    function renderDetail(data) {
+        const job = data.job;
+        const box = $('detail');
+        box.innerHTML = '';
+        const head = document.createElement('div');
+        head.className = 'detail-head';
+        const title = document.createElement('h3');
+        title.textContent = '作业详情 · ' + job.templateCode;
+        title.className = 'wrap';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'ghost small';
+        close.textContent = '收起';
+        close.dataset.focusKey = 'detail-close';
+        close.addEventListener('click', () => closeDetail());
+        head.appendChild(title);
+        head.appendChild(close);
+        box.appendChild(head);
+
+        const facts = document.createElement('dl');
+        facts.className = 'kv';
+        fillFacts(facts, jobFacts(job).concat([
+            ['提交人', job.submittedBy],
+            ['创建时间', formatTime(job.createdAt)],
+            ['到期时间', formatTime(job.expiresAt)]
+        ]));
+        box.appendChild(facts);
+
+        const delivery = document.createElement('div');
+        delivery.className = 'delivery';
+        const queueAccepted = job.queueAcceptedAt ? formatTime(job.queueAcceptedAt) : '未收到';
+        const deliveryEvent = (job.events || []).find(e => e.type === 'device-feedback' || e.type === 'onsite-confirmed');
+        const delivered = job.state === 'delivered'
+            ? (deliveryEvent ? formatTime(deliveryEvent.at) : formatTime(job.lastEventAt)) +
+              '（' + (job.deliverySource === 'onsite' ? '现场人员确认' : '设备反馈') + '）'
+            : '未确认';
+        for (const line of [['Windows 队列已接收', queueAccepted], ['已确认出纸', delivered]]) {
+            const row = document.createElement('p');
+            row.className = 'delivery-row';
+            const label = document.createElement('span');
+            label.className = 'delivery-label';
+            label.textContent = line[0];
+            const value = document.createElement('strong');
+            value.className = 'wrap';
+            value.textContent = line[1];
+            row.appendChild(label);
+            row.appendChild(value);
+            delivery.appendChild(row);
+        }
+        box.appendChild(delivery);
+
+        const fieldTitle = document.createElement('h4');
+        fieldTitle.textContent = '标签字段';
+        box.appendChild(fieldTitle);
+        const fieldList = document.createElement('dl');
+        fieldList.className = 'kv';
+        const entries = Object.keys(job.fields || {}).map(name => [name, job.fields[name]]);
+        if (entries.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'hint';
+            empty.textContent = '这个模板没有业务字段。';
+            box.appendChild(empty);
+        } else {
+            fillFacts(fieldList, entries);
+            box.appendChild(fieldList);
+        }
+
+        if (job.originalJobId || job.reprintReason) {
+            const reprint = document.createElement('p');
+            reprint.className = 'hint wrap';
+            reprint.textContent = '补打关联：原作业 ' + (job.originalJobId || '—') +
+                ' · 原因 ' + (job.reprintReason || '—');
+            box.appendChild(reprint);
+        }
+
+        const timelineTitle = document.createElement('h4');
+        timelineTitle.textContent = '状态时间线';
+        box.appendChild(timelineTitle);
+        const timeline = document.createElement('ol');
+        timeline.className = 'timeline';
+        for (const event of (job.events || [])) {
+            const item = document.createElement('li');
+            const when = document.createElement('time');
+            when.dateTime = event.at;
+            when.textContent = formatTime(event.at);
+            const label = document.createElement('strong');
+            label.textContent = EVENT_LABELS[event.type] || event.type;
+            const who = document.createElement('span');
+            who.className = 'hint';
+            who.textContent = ' · ' + (SOURCE_LABELS[event.source] || event.source) +
+                (event.actor ? ' · ' + event.actor : '') + (event.detail ? ' · ' + event.detail : '');
+            item.appendChild(when);
+            item.appendChild(document.createTextNode(' '));
+            item.appendChild(label);
+            item.appendChild(who);
+            timeline.appendChild(item);
+        }
+        if ((job.events || []).length === 0) {
+            const item = document.createElement('li');
+            item.textContent = '还没有状态事件。';
+            timeline.appendChild(item);
+        }
+        box.appendChild(timeline);
+        box.classList.remove('hidden');
+    }
+
+    function closeDetail(message) {
+        state.detailJobId = null;
+        state.detailJson = null;
+        const box = $('detail');
+        if (box) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
+        }
+        if (message) setFeedback('jobs-feedback', message, 'warn');
+    }
+
+    async function refreshDetail(jobId) {
+        const snapshot = focusSnapshot();
+        const data = await api('/api/portal/jobs/' + enc(jobId));
+        const json = JSON.stringify(data.job);
+        if (json === state.detailJson) return;
+        state.detailJson = json;
+        renderDetail(data);
+        restoreFocusSnapshot(snapshot);
+    }
+
+    async function showDetail(jobId) {
+        state.detailJobId = jobId;
+        try {
+            await refreshDetail(jobId);
+            $('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } catch (error) {
+            setFeedback('jobs-feedback', '作业详情加载失败：' + error.message, 'bad');
+        }
+    }
+
+    function jobActionContext(button) {
+        const row = button.closest('.job');
+        if (!row) return null;
+        const job = state.jobs.find(j => j.jobId === row.dataset.jobId);
+        return job || null;
+    }
+
+    $('jobs').addEventListener('click', event => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        const job = jobActionContext(button);
+        if (!job) return;
+        const action = button.dataset.action;
+        if (action === 'detail') showDetail(job.jobId);
+        else if (action === 'confirm') openConfirmDialog(job.jobId);
+        else if (action === 'reprint') openReprintDialog(job.jobId);
+    });
+
+    // ------------------------------------------------------------------ 现场确认与补打弹窗
+
+    function dialogOpen(dialog) {
+        return dialog && dialog.open;
+    }
+
+    function closeDialog(dialog, value) {
+        if (dialog && dialog.open) dialog.close(value || 'cancel');
+    }
+
+    async function loadFreshJob(jobId) {
+        const data = await api('/api/portal/jobs/' + enc(jobId));
+        return data.job;
+    }
+
+    async function openConfirmDialog(jobId) {
+        if (state.actionBusy) return;
+        const cached = state.jobs.find(j => j.jobId === jobId);
+        if (!cached) return;
+        setFeedback('confirm-feedback', '');
+        try {
+            const job = await loadFreshJob(jobId);
+            state.confirmJobId = job.jobId;
+            fillFacts($('confirm-facts'), jobFacts(job));
+            $('confirm-ok').disabled = false;
+            $('confirm-cancel').disabled = false;
+            $('confirm-dialog').showModal();
+            syncOverlayState();
+        } catch (error) {
+            setFeedback('jobs-feedback', '读取作业失败，未发出确认：' + error.message, 'bad');
+        }
+    }
+
+    async function confirmJob() {
+        const jobId = state.confirmJobId;
+        if (!jobId || state.actionBusy) return;
+        state.actionBusy = true;
+        $('confirm-ok').disabled = true;
+        $('confirm-cancel').disabled = true;
+        setFeedback('confirm-feedback', '正在提交现场确认…');
+        try {
+            await api('/api/portal/jobs/' + enc(jobId) + '/confirm', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
+            state.confirmJobId = null;
+            closeDialog($('confirm-dialog'), 'confirmed');
+            setFeedback('jobs-feedback', '已记录现场确认：只有这次确认来自本页面的显式操作。', 'ok');
+            await loadJobs();
+            await showDetail(jobId);
+        } catch (error) {
+            setFeedback('confirm-feedback', '确认失败：' + error.message, 'bad');
+            setFeedback('jobs-feedback', '现场确认失败：' + error.message, 'bad');
+        } finally {
+            state.actionBusy = false;
+            $('confirm-ok').disabled = false;
+            $('confirm-cancel').disabled = false;
+        }
+    }
+
+    async function openReprintDialog(jobId) {
+        if (state.actionBusy) return;
+        const cached = state.jobs.find(j => j.jobId === jobId);
+        if (!cached) return;
+        setFeedback('reprint-feedback', '');
+        $('reprint-reason').value = '';
+        $('reprint-ok').disabled = true;
+        try {
+            const job = await loadFreshJob(jobId);
+            state.reprintJobId = job.jobId;
+            fillFacts($('reprint-facts'), jobFacts(job));
+            $('reprint-dialog').showModal();
+            syncOverlayState();
+            $('reprint-reason').focus();
+        } catch (error) {
+            setFeedback('jobs-feedback', '读取作业失败，未创建补打：' + error.message, 'bad');
+        }
+    }
+
+    async function submitReprint() {
+        const jobId = state.reprintJobId;
+        if (!jobId || state.actionBusy) return;
+        const reason = $('reprint-reason').value.trim();
+        if (!reason) {
+            setFeedback('reprint-feedback', '补打原因必填，写清为什么需要补打。', 'bad');
+            $('reprint-ok').disabled = true;
+            return;
+        }
+        state.actionBusy = true;
+        $('reprint-ok').disabled = true;
+        $('reprint-cancel').disabled = true;
+        setFeedback('reprint-feedback', '正在创建补打作业…');
+        try {
+            const result = await api('/api/portal/jobs/' + enc(jobId) + '/reprint', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason })
+            });
+            state.reprintJobId = null;
+            closeDialog($('reprint-dialog'), 'created');
+            const newJobId = result && result.job ? result.job.jobId : '—';
+            setFeedback('jobs-feedback', '已创建补打作业 ' + newJobId + '（原作业 ' + jobId + ' 保留）。', 'ok');
+            await loadJobs();
+            if (result && result.job) await showDetail(result.job.jobId);
+        } catch (error) {
+            setFeedback('reprint-feedback', '补打失败：' + error.message, 'bad');
+        } finally {
+            state.actionBusy = false;
+            $('reprint-ok').disabled = !$('reprint-reason').value.trim();
+            $('reprint-cancel').disabled = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ 事件绑定
+
+    $('signin-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        setFeedback('signin-error', '');
+        try {
+            await api('/api/auth/signin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: $('user').value, password: $('password').value })
+            });
+            await refreshScope();
+            await loadJobs();
+        } catch (error) {
+            setFeedback('signin-error', error.message, 'bad');
+        }
+    });
+
+    $('signout').addEventListener('click', async () => {
+        try {
+            await api('/api/auth/signout', { method: 'POST' });
+        } catch (error) {
+            /* 退出失败也回到未登录界面，下一次请求会重新判定会话。 */
+        }
+        state.identity = null;
+        state.stations = [];
+        state.jobs = [];
+        state.detailJobId = null;
+        state.detailJson = null;
+        state.idempotency = null;
+        state.idempotencySignature = null;
+        // 退出登录后不再保留旧预览，放大弹窗同步关闭并清掉旧图。
+        setPreviewIdle('已退出登录，重新登录后再预览。');
+        closeDetail();
+        renderIdentity();
+        renderJobs();
+    });
+
+    $('station').addEventListener('change', () => {
+        renderPrinters();
+        onFormChanged();
+    });
+    $('printer').addEventListener('change', onFormChanged);
+    $('template').addEventListener('change', () => {
+        renderFields(false);
+        onFormChanged();
+    });
+    $('copies').addEventListener('input', onFormChanged);
+    $('fields').addEventListener('input', event => {
+        const input = event.target;
+        if (input && input.dataset && input.dataset.name) state.fieldValues[input.dataset.name] = input.value;
+        onFormChanged();
+    });
+
+    $('preview').addEventListener('click', doPreview);
+    $('submit').addEventListener('click', doSubmit);
+
+    $('preview-zoom').addEventListener('click', openPreviewZoom);
+    $('zoom-fit').addEventListener('click', () => setZoomMode('fit'));
+    $('zoom-pixel').addEventListener('click', () => setZoomMode('pixel'));
+    $('zoom-close').addEventListener('click', () => closePreviewZoom(true));
+    $('preview-dialog').addEventListener('click', event => {
+        if (event.target === $('preview-dialog')) closePreviewZoom(true);
+    });
+    // Esc 由原生 dialog 的 cancel 关闭，关闭后把焦点还给“查看大图”。
+    $('preview-dialog').addEventListener('cancel', () => { state.zoomCloseRestore = true; });
+    $('preview-dialog').addEventListener('close', finishZoomClose);
+
+    $('refresh').addEventListener('click', async () => {
+        setFeedback('jobs-feedback', '');
+        await refreshScope().catch(error => setFeedback('jobs-feedback', '刷新工位状态失败：' + error.message, 'bad'));
+        await loadJobs();
+    });
+    $('refresh-scope').addEventListener('click', async () => {
+        setFeedback('scope-feedback', '正在刷新工位状态…');
+        try {
+            await refreshScope();
+            setFeedback('scope-feedback', '工位状态已刷新（' + formatTime(new Date().toISOString()) + '）。', 'ok');
+        } catch (error) {
+            setFeedback('scope-feedback', '刷新失败：' + error.message + '（保留当前选择和字段）', 'bad');
+        }
+    });
+
+    $('confirm-cancel').addEventListener('click', () => {
+        state.confirmJobId = null;
+        closeDialog($('confirm-dialog'), 'cancel');
+    });
+    $('confirm-ok').addEventListener('click', confirmJob);
+    $('reprint-cancel').addEventListener('click', () => {
+        state.reprintJobId = null;
+        closeDialog($('reprint-dialog'), 'cancel');
+    });
+    $('reprint-ok').addEventListener('click', submitReprint);
+    $('reprint-reason').addEventListener('input', () => {
+        $('reprint-ok').disabled = !$('reprint-reason').value.trim();
+    });
+
+    for (const dialog of [$('confirm-dialog'), $('reprint-dialog')]) {
+        dialog.addEventListener('click', event => {
+            if (event.target === dialog) closeDialog(dialog, 'cancel');
+        });
+        dialog.addEventListener('close', () => {
+            if (dialog === $('confirm-dialog')) state.confirmJobId = null;
+            else state.reprintJobId = null;
+            setFeedback(dialog === $('confirm-dialog') ? 'confirm-feedback' : 'reprint-feedback', '');
+            syncOverlayState();
+        });
+    }
+
+    // ------------------------------------------------------------------ 视口、键盘与底栏
+
+    window.addEventListener('resize', syncOverlayState);
+    window.addEventListener('orientationchange', syncOverlayState);
+    if (narrowMedia) {
+        if (typeof narrowMedia.addEventListener === 'function') {
+            narrowMedia.addEventListener('change', syncOverlayState);
+        } else if (typeof narrowMedia.addListener === 'function') {
+            narrowMedia.addListener(syncOverlayState);
+        }
+    }
+    const visualViewportRef = window.visualViewport;
+    if (visualViewportRef && typeof visualViewportRef.addEventListener === 'function') {
+        visualViewportRef.addEventListener('resize', syncOverlayState);
+        visualViewportRef.addEventListener('scroll', syncOverlayState);
+    }
+    if (typeof window.ResizeObserver === 'function') {
+        // 目标名称换行、反馈文案变长都会改变底栏高度。
+        new window.ResizeObserver(() => syncSubmitBarSpace()).observe($('step-submit'));
+    }
+
+    // ------------------------------------------------------------------ 启动
+
+    (async () => {
+        syncOverlayState();
+        try {
+            await refreshScope();
+            await loadJobs();
+        } catch (error) {
+            if (error.status !== 401) setFeedback('signin-error', error.message, 'bad');
+            renderIdentity();
+        }
+        state.timer = setInterval(async () => {
+            if (!state.identity) return;
+            if (state.submitBusy || state.actionBusy || state.previewBusy) return;
+            if (dialogOpen($('confirm-dialog')) || dialogOpen($('reprint-dialog')) ||
+                dialogOpen($('preview-dialog'))) return;
+            try {
+                await refreshScope();
+                await loadJobs();
+            } catch (error) {
+                setFeedback('jobs-feedback', '自动刷新失败：' + error.message + '（保留当前内容，稍后重试）', 'bad');
+            }
+        }, SCOPE_REFRESH_MS);
+    })();
+})();
+</script>
+</body>
+</html>

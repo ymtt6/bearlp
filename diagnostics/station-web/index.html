@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>bearlp · 工位打印</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="/site.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="brandmark" src="/brand-logo.png" alt=""><span>bearlp</span><span class="product-name">工位打印</span></div>
+    <button id="disconnectButton" class="quiet-light" type="button" hidden>断开连接</button>
+  </header>
+  <main>
+    <div class="page-heading">
+      <div><p class="eyebrow">当前打印工位</p><h1 id="stationName">连接工位</h1><p id="stationAddress" class="muted"></p></div>
+      <p id="connectionStatus" class="connection-state" role="status">尚未连接</p>
+    </div>
+
+    <details id="connectionPanel" class="card connection-card" open>
+      <summary>连接与访问</summary>
+      <form id="connectForm" class="connection-form">
+        <label for="apiKey">工位 API Key</label>
+        <div class="key-row"><input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" required aria-describedby="connectionHelp"><button id="connectButton" type="submit" class="primary">连接工位</button></div>
+        <p id="connectionHelp" class="muted">密钥仅在此页面内存中使用。连接另一工位，请打开该工位的网页地址。浏览器电脑需能访问工位端口，并已加入允许的调用方地址。</p>
+      </form>
+    </details>
+
+    <div class="workspace">
+      <section class="card input-card" aria-labelledby="inputHeading">
+        <div class="card-heading"><h2 id="inputHeading">打印内容</h2></div>
+        <form id="labelForm">
+          <fieldset id="printInputs" disabled>
+            <label for="printerSelect">打印机</label><select id="printerSelect" name="printer" required><option value="">连接后选择打印机</option></select>
+            <label for="templateSelect">标签模板</label><select id="templateSelect" name="template" required><option value="">连接后选择模板</option></select>
+            <div id="fields" class="fields"></div>
+            <label for="copiesInput">份数</label><input id="copiesInput" name="copies" type="number" min="1" max="32767" step="1" value="1" required inputmode="numeric">
+            <button id="previewButton" type="submit" class="secondary wide">生成预览</button>
+          </fieldset>
+        </form>
+      </section>
+
+      <section class="card preview-card" aria-labelledby="previewHeading">
+        <div class="card-heading"><h2 id="previewHeading">标签预览</h2><span id="previewTarget" class="muted"></span></div>
+        <div class="preview-canvas"><p id="previewPlaceholder">连接工位，填写内容后生成预览。</p><img id="previewImage" alt="本次待打印标签的预览" hidden></div>
+        <p id="previewStatus" class="status-message" role="status">尚未生成预览</p>
+        <div class="submit-area">
+          <label class="confirmation" for="confirmPrint"><input id="confirmPrint" type="checkbox" disabled><span>我已核对预览内容、打印机和份数</span></label>
+          <button id="printButton" type="button" class="primary wide" disabled>提交到工位打印</button>
+          <p id="printStatus" class="status-message" role="status">尚未提交打印</p>
+          <p class="muted queue-note">工位提交到 Windows 队列后，实际出纸仍需现场核对。</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="card history-card" aria-labelledby="historyHeading">
+      <div class="card-heading"><div><h2 id="historyHeading">本浏览器近期作业</h2><p class="muted">保留最近 30 条查询记录。连接工位后可查询原作业结果。</p></div><button id="refreshJobsButton" type="button" class="secondary" disabled>刷新作业</button></div>
+      <p id="historyStatus" class="muted" role="status"></p>
+      <ul id="recentJobs" class="job-list"></ul>
+      <p id="emptyHistory" class="empty-history">本浏览器还没有发送记录。</p>
+    </section>
+  </main>
+  <footer class="page-footer">bearlp · 当前页面连接所在工位</footer>
+</body>
+</html>

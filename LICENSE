@@ -1,0 +1,76 @@
+bearlp 标签打印软件 非商业许可 1.0
+bearlp Label Printing Software — Non-Commercial License 1.0
+
+版权所有 (c) 2026 ymtt6。保留所有权利。
+Copyright (c) 2026 ymtt6. All rights reserved.
+
+本许可适用于本仓库中的全部源代码、模板、文档与脚本（下称“本软件”）。第三方组件（见下）按其自身许可证执行。
+
+────────────────────────────────────────
+一、授予的权利（允许做什么）
+────────────────────────────────────────
+在遵守本许可的前提下，你可以免费：
+
+1. 学习、研究、阅读、修改本软件，用于个人非商业目的；
+2. 在教育机构、非营利组织内部，用于教学、科研与非营利的内部使用；
+3. 二次开发：修改源代码、新增功能、改造成你需要的版本；
+4. 分发：把你修改或未修改的副本提供给他人，前提是
+   （a）保留本许可文件与版权声明；
+   （b）接收方同样受本许可约束；
+   （c）明确标注你做了哪些修改。
+
+────────────────────────────────────────
+二、禁止的行为（不能做什么）
+────────────────────────────────────────
+未经作者书面授权，不得将本软件用于任何商业目的，包括但不限于：
+
+1. 销售、出租、许可、订阅本软件或其修改版，或对其收费；
+2. 将本软件（或其修改版、派生功能）集成进任何收费产品或收费服务，
+   包括以 SaaS、托管服务、按次/按台/按年收费的方式提供给第三方；
+3. 以本软件为基础为客户实施项目、系统集成、产线部署并收取费用；
+4. 在企业内部用于营利性生产经营活动（内部产线使用需取得商业授权）；
+5. 去除、隐藏或篡改本软件中的版权、许可、来源标识；
+6. 以本软件名义发表误导性声明，或暗示作者为你的产品背书。
+
+────────────────────────────────────────
+三、商业授权
+────────────────────────────────────────
+商业使用需单独取得授权。请通过仓库 Issue 或作者在仓库中公布的联系方式说明：
+使用场景、部署规模、是否对外提供服务。授权范围与费用以书面约定为准。
+
+────────────────────────────────────────
+四、赞助
+────────────────────────────────────────
+赞助完全自愿，不影响本许可的任何条款，也不构成商业授权。
+赞助不代表获得商用权利；商用请走第三条。
+
+────────────────────────────────────────
+五、第三方组件
+────────────────────────────────────────
+本软件使用 ZXing.Net（Apache License 2.0）进行部分条码与二维码编解码。
+该组件按其原始许可证分发，相关声明见
+diagnostics/bearlp-src/third-party/ 与 Runtime/THIRD-PARTY-NOTICES.txt。
+本许可不改变、也不限制该组件自身的许可条款。
+
+────────────────────────────────────────
+六、免责
+────────────────────────────────────────
+本软件按“现状”提供，不附带任何明示或默示的担保，包括但不限于适销性、
+特定用途适用性与不侵权的担保。在任何情况下，作者或版权持有人均不对因本软件
+或本软件的使用或其他交易而产生的任何索赔、损害或其他责任负责，无论是合同
+诉讼、侵权行为还是其他方式引起的。
+
+标签打印涉及生产现场，使用前请自行核对纸型、条码可读性与出纸结果。
+因使用本软件造成的物料、产线或商业损失，由使用者自行承担。
+
+────────────────────────────────────────
+English Summary (for reference; the Chinese text above prevails)
+────────────────────────────────────────
+You may use, study, modify, and redistribute this software for non-commercial
+purposes only, provided this license and the copyright notice are kept and any
+modifications are stated. Commercial use — including selling, sublicensing,
+paid SaaS/hosting, paid customer projects, or for-profit internal production —
+requires a separate written commercial license from the author. Sponsorship is
+voluntary and grants no commercial rights. Third-party components (ZXing.Net,
+Apache-2.0) remain under their own licenses. The software is provided "AS IS",
+without warranty of any kind.

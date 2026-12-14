@@ -1,0 +1,379 @@
+User manual
+bearlp · Client documentation · Updated 2026-12-03
+
+This manual describes the delivered desktop application. Templates define the business fields printed on labels. The printer driver controls physical media, printable area and device settings. Fields and imposition can differ between templates: follow the current preview, paper summary and submission confirmation.
+
+## 01 Documentation and quick start
+
+Open Documentation from the fixed entry at the bottom left. Choose User manual or API reference. Select a chapter on the left, search for a keyword with Find next, or use Copy all to copy the document. The manuals are embedded and available offline. Closing the reader returns to your existing editing session.
+
+For your first label:
+1. Start bearlp and choose Open template folder to select a folder containing XML templates, or open the built-in examples.
+2. Click a template in the list. Verify its name and location at the top. Opening a folder does not automatically open its first template.
+3. Open Business data and enter the required values, or choose Load business JSON when you already have a data file.
+4. Check the text, barcodes, QR codes and imposition in the preview. Use Fit to window, Image pixels or an enlarged preview to inspect details.
+5. Select the actual printer at the bottom. Check quantity, template dimensions, driver paper size and any warnings. Open Printer center for device settings.
+6. Choose Print, review driver checks and confirmation, then submit. Windows queue acceptance still requires on-site verification of actual output.
+
+Use Export to create PNG or PDF files for review or sharing. Their contents come from the current field values, including any sample values you have filled in.
+
+The Language / 语言 entry offers Simplified Chinese and English. The saved choice takes effect the next time you open the client. Choosing a language does not close, save or discard the current document. Template names, business values, field keys, printer names and number/date formats keep their original values. Windows and third-party dialogs use their own language settings.
+
+## 02 Template folders, opening and switching
+
+A template folder is an ordinary folder. bearlp lists XML templates directly inside it; no separate project configuration is required. A template stores the layout and field definitions. Business JSON or spreadsheets supply the data for the current job.
+
+The home page provides Open template folder, New template, Import template and built-in examples. Recent folders are shortcuts to previously opened locations. Double-click one or select it and choose Open selected. A recent folder does not automatically reopen the previous template.
+
+In the editor, the Template folder menu can copy the folder path, open or switch folders, return to the folder view, or close the folder. From the folder view, choose another template. If switching produces an unsaved-changes prompt, save, discard or cancel as appropriate. Cancel preserves the current document.
+
+Template library lists the current folder. Refresh reloads files added or renamed externally. Clicking a template opens it; switching templates within the editor tries to preserve your current page. Moving between Business data and design pages does not clear current inputs.
+
+The desktop folder and a remote station's folder are separate locations. Selecting a local folder neither uploads templates nor changes the background station service's catalog. Remote printing uses templates deployed on the receiving computer.
+
+## 03 Creating, importing, saving and renaming
+
+To create a template:
+1. Choose New or New template on the home page.
+2. Enter a name. Start from a blank template or a copy of a generic template in the current folder.
+3. Choose a size preset or enter width and height in millimeters. For multiple labels across the page, set the number across and column gap.
+4. Choose output rotation: 0°, 90°, 180° or 270°, then Create.
+5. Add design objects and fields, check the result and Save.
+
+When copying an existing template, check its name and dimensions first. Copied fields, rules and objects may retain their original purpose. Explicitly remove or rebind anything you do not need.
+
+Import template accepts native bearlp XML, supported conversion XML and certain BarTender BTW files. BTW support has version and object limitations. Keep the source and compare converted text, encoded values, dimensions, captions and positions. Successfully opening a file does not prove a faithful conversion. Use original outlines and import calibration information when available.
+
+Save writes the current template; an asterisk in the title indicates unsaved design changes. Save as creates another file so you can retain the original. Saving includes objects, field definitions, rules and embedded images; manually entered business values are not written back as a business data file. Export XML is another way to deliver an editable template.
+
+To rename, select a template and choose Rename or press F2. Enter a valid, unused name. The filename and displayed identity are updated together. External templateCode values normally correspond to filenames: review external integrations after a rename.
+
+To delete, select a template, choose Delete and read the confirmation. Deletion is not merely hiding. Certain reserved templates used by legacy station interfaces are protected. Save a copy or make a backup first if you need the old version.
+
+## 04 Business inputs, JSON and sample values
+
+In Business data, enter values using the displayed field labels or original keys. Display labels help people read the form; JSON and external systems match field keys. Changing a display label does not change an API key. Hover over a field to see its key and input hint.
+
+Load business JSON reads one record. Generic values are strings, for example:
+
+{
+  "assetId": "00001234",
+  "owner": "Warehouse"
+}
+
+These keys are illustrative. Use the actual keys defined by your template. Quote numeric-looking identifiers to preserve leading zeros. Integer, decimal and date fields also use JSON strings. Print copies are controlled separately by the quantity control or API copies parameter.
+
+Fill sample values helps you understand the layout. Filled sample values may be printed or exported as PDF/PNG; their source remains identified. Replace and verify them before production. Missing required fields still fail validation. The software does not silently fill all production inputs with design samples.
+
+Design previews may show samples for empty fields. Production output still depends on actual business-data validation. If the screen shows a previous preview or a render error, correct the inputs and regenerate a valid preview before reviewing it.
+
+## 05 Field types, defaults and validation
+
+Choose Fields in the design tools. The field list lets you add or delete fields and configure keys, display names, hints, required status, design samples, maximum lengths, regular expressions and types. A maximum length of 0 leaves that limit unset. Save field settings applies changes; Cancel discards this dialog's edits.
+
+Keys must be unique. Renaming a key updates this template's object bindings and rule references, but external JSON, spreadsheet mappings and business systems must be updated separately. A field referenced by an object, rule or display condition cannot be deleted until those references are removed.
+
+On Types and defaults, select a field and configure:
+
+Text: preserves the input, suitable for identifiers, serial numbers, work orders, barcode data and leading zeros. Numeric-looking text is never automatically converted to an integer.
+
+Integer: supports minimum and maximum limits for numeric business quantities. The input offers text and step buttons. Invalid or out-of-range input stays available for correction; it is not silently clamped.
+
+Decimal: uses a period as the decimal separator. Configure minimum, maximum and decimal places. Decimal places limit precision; excess digits are rejected rather than rounded. Do not use thousands separators or scientific notation. Step buttons use the smallest unit for the configured precision.
+
+Date: offers a calendar and output formats yyyy-MM-dd, yyyyMMdd, yyyy/MM/dd and yyyy年MM月dd日. Use unambiguous year/month/day values, not ambiguous dates such as 01/02/03. Checking the calendar control supplies a value; clearing the check explicitly supplies an empty value, permitted only if the field allows it. Inputs the calendar cannot represent may remain as text and must be corrected before output.
+
+Default sources are None, Fixed value and Job date. A fixed value must match the field type. Job date applies only to date fields, using the computer's date context for the job. It is not recalculated for each rendered label. Supply historical or specified dates explicitly and verify them in the preview.
+
+Defaults fill only missing inputs. Explicitly cleared fields, unchecked dates and explicit empty JSON strings are not filled again. Supplied values take precedence. Design samples and defaults serve different purposes.
+
+A business quantity printed on the label is independent of actual print copies. For example, qty="20" can appear on just 1 printed copy; changing qty does not automatically print 20 labels.
+
+## 06 Objects, canvas and precise layout
+
+The generic editor has Layers, Object properties and Paper and imposition pages. Design tools include Insert, Edit, Undo, Redo, Smart layout, Fields and Business rules. Drag the divider to allocate space between editing and preview.
+
+Smart layout works on existing templates. From a design page, choose Smart layout to compare layouts using current text length, visual hierarchy, field/caption relationships, groups and paper proportions. The result appears directly, without selecting objects or entering parameters. Undo restores the whole operation; Redo reapplies it. The template file changes only when you save. You can continue editing during calculation; changes to the template or inputs cause the pending result to be discarded so you can try again.
+
+Layout analysis is local and offline, without an AI API or template upload. It preserves text, fields, business values, paper, symbologies and barcode dimensions. Locked objects and related groups keep their positions; explicit groups retain internal geometry. Text frames, wrapping and font size may change within readability limits. Explicit relationships, containers and factory-code constraints take precedence. Crowded or unsafe complex layouts are retained with an explanation. Measurements use current inputs or design samples: regenerate the preview after entering longer values and rerun layout if necessary. A preview does not replace physical scan verification.
+
+To insert an object:
+1. Open Insert and choose text, a multiline text box, barcode, QR code, image, shape or fixed table.
+2. When an ordinary object enters placement mode, click the canvas. Esc cancels pending placement.
+3. Select it on the canvas or in Layers, then use Object properties to adjust position, size, content, font and field binding.
+4. Check the preview, and save/reopen when necessary.
+
+Supported symbologies are Code 128, EAN-13, QR, Code 39, EAN-8, UPC-A, ITF-14, GS1-128, Data Matrix and GS1 DataMatrix. Each has its own data rules. EAN/UPC/ITF lengths and check digits, and GS1 application identifiers/separators cannot be treated as ordinary text rules. GS1 supports the implemented AI subset only; correct unknown or invalid data as reported. Consult the API reference and actual validation messages.
+
+Objects may use fixed content or a template field. Text and a barcode can share one input field. Built-in barcode captions move with the barcode; independent text objects move separately. Choose the intended representation and avoid duplicate captions.
+
+Images and logos are embedded in the template after import. Object properties offer proportional fit/crop and applicable monochrome options. Thermal output also depends on source image quality, threshold, DPI and media; inspect the preview and then actual printed media.
+
+Multiline text boxes support wrapping, frame dimensions, alignment, automatic shrinking and minimum font size. Give long text sufficient space before shrinking. A small on-screen preview is not a readability test. Use Edit → Edit multiline text for manual line breaks.
+
+Fixed tables create editable text and line objects grouped for movement. They have fixed rows and columns; they do not grow with data, span pages automatically or execute spreadsheet formulas.
+
+Use Ctrl/Shift-click or a selection rectangle to select multiple objects. Edit provides group/ungroup, lock/unlock, alignment, distribution and layer ordering. Locked objects can be selected and unlocked in Layers. Enable the millimeter grid and 0.5 mm snapping as needed; use millimeter properties for precise changes.
+
+Restore selected layout applies the provided layout restoration operation to the current selection. Use Undo for ordinary design changes. A new edit after Undo creates a new branch and can discard the previous redo branch.
+
+## 07 Layers, print participation and quiet zones
+
+The top of the layer list is the foreground. Select a row to select its object. Layer actions move items up/down, to front/back, rename layers or lock/unlock them. A layer name is a readable label and does not change the object ID or business field.
+
+Print participation affects actual printing and PNG/PDF output. Unchecking it excludes the object from output. This is an output setting, not an editor-only visibility aid.
+
+Show quiet zones draws dashed guides around selected barcodes to help preserve scanning space. Guides exist only on the editor canvas and are not printed. After moving, rotating or resizing, check neighboring text, borders and images for intrusion.
+
+Object overlap and quiet-zone overlap are allowed, with warnings where applicable. Overlap alone does not block output. Objects render in layer order; a foreground image with a white background can obscure a barcode. Permission to output is not a guarantee of scanning. Test representative production media at the intended size and DPI.
+
+## 08 Business rules and conditional display
+
+Business rules derive fields from existing inputs or control object output using field values. They are bounded declarative settings, not arbitrary scripts.
+
+For concatenation, define batch, serial and fullCode fields. Add a Business rule, choose field concatenation, set fullCode as the target and use:
+
+LOT-{batch}-{serial}
+
+With batch="A01" and serial="0007", the result is LOT-A01-0007. Derived targets are generated automatically and are not requested again in business inputs. External callers must not supply conflicting results.
+
+A date-format rule selects a defined target, a source date key and an output format. The source must be unambiguous. A missing date does not silently become today. For that behavior, explicitly configure Job date on the source field.
+
+Run sample preview lets you edit test sources on the sample page and inspect derived results or errors. Those test inputs do not replace current business data. Save business rules applies the configuration; Cancel does not. Missing references, circular dependencies and duplicate/conflicting targets are rejected.
+
+Object properties configure conditional fields, comparisons and values, including equals, not-equals, empty and non-empty. Hidden objects are not drawn; inputs used only by hidden objects may not be required for that visible output. Test both visible and hidden examples and ensure data is complete for every displayed object.
+
+## 09 Paper, orientation, imposition and copies
+
+Paper and imposition configures individual label dimensions, labels across, column gaps, output rotation and last-page filling where supported. A single label's dimensions may differ from a whole output page: two-up pages contain two positions, and rotation can swap final width and height.
+
+Quantity controls print copies for this submission. Legacy templates may count labels or whole imposed pages. Read the quantity summary, preview and confirmation instead of assuming physical counts from the number alone. Batch printing additionally shows records, total copies, feed pages and filler cells.
+
+Use driver default paper:
+• Unchecked: request the template's output paper dimensions from the queue and inspect its printable area.
+• Checked: retain the queue's default paper. Keep original size when it fits; otherwise shrink proportionally to the printable area.
+• Barcode renderability at the effective DPI and other driver checks must still pass before submission.
+
+Design previews, PNG and business PDF use template output rules. They do not automatically apply every device-specific compensation. In a PDF reader, verify paper size and normally use Actual size / 100% to avoid additional scaling.
+
+Template rotation and driver orientation both affect feed direction. Recheck the preview and driver paper after changes. An on-screen zoom percentage is not a physical-size measurement. Image pixels describes display pixels, not measured millimeters.
+
+## 10 Single-record printing and final checks
+
+1. Open the correct template and fill or load actual Business data.
+2. Inspect the preview. Enlarge long identifiers, text, captions, dates and edge objects; small previews can hide problems.
+3. Choose the Windows printer queue at the bottom. Refresh after connecting a device. Hover over a long queue name to see it fully.
+4. Check copies, imposition, template dimensions, driver checks and device calibration.
+5. Choose Print and review the template's confirmation. Cancelling does not submit the job.
+6. Wait for the result, then verify physical size, count, content and scanning at the printer.
+
+Correct missing required values, invalid data, unencodable barcodes, unavailable drivers and paper/clipping failures before proceeding. Repeated clicking, changing templates or closing windows does not resolve an uncertain output problem.
+
+Submitted to Windows queue means the software knows Windows accepted the job. The queue can still be paused, out of paper, jammed or offline. Queue completion does not automatically confirm correct physical labels. After a timeout or sending error, check history, the Windows queue and on-site output before deciding to reprint.
+
+## 11 Excel / CSV batch printing
+
+Open Excel/CSV batch from Business data. The dialog uses a template snapshot and does not modify single-record inputs or the source spreadsheet. Reopen it after template design changes to use the intended version.
+
+Prepare data:
+• Supported formats are .xlsx and CSV. Save legacy .xls as .xlsx or CSV first.
+• Each row is a business record, normally with a header row. Field labels or keys can assist automatic mapping; verify the result.
+• Store identifiers, barcodes, work orders, leading zeros and numbers longer than 15 digits as Excel text. Rounding already performed by Excel cannot be reversed by importing.
+• The reader does not execute formulas, macros or external data. Formula cells depend on saved cached results. Recalculate/save in spreadsheet software or provide explicit values.
+• CSV encoding can be automatic UTF/BOM, UTF-8 or GB18030. For unreadable text, select the source encoding and import again.
+
+Workflow:
+1. Choose Import Excel / CSV and select the file.
+2. Choose a worksheet and check the header source row. Source row numbers help locate problems in the original file.
+3. Map each template field to a spreadsheet column. Required fields have an asterisk. Defaults and derived rules may reduce direct mappings; row validation remains authoritative.
+4. Select records using checkboxes, Select all data rows or Select none. Unselected rows are excluded.
+5. Set copies per row, or choose a copies column. When a column is selected, its values control each record's copies.
+6. Validate batch and preview checks selected records, builds pages and renders them. Errors identify source rows, fields and causes.
+7. Double-click an error to locate its row. Correct mappings, source data or row selection and validate again. Selected invalid rows are never silently skipped.
+8. After validation, use Previous page / Next page and review records, copies, page count and final fillers.
+9. Choose a printer and Print batch, review the summary and driver checks, then confirm. You can instead Export batch PDF first.
+
+Changing worksheet, header, mappings, selected rows or copies invalidates the old plan. Validate again. Imports do not automatically fill sample values. Even an error in the final selected record prevents partial submission of earlier records.
+
+A batch is submitted as one Windows job. After submission its plan is locked; printing again requires validation. After a submission error, check history, queue and on-site output before rebuilding and resending. Batch PDF uses 203 DPI. For a very large image batch, select fewer rows and export in parts.
+
+## 12 Exporting PDF, PNG, XML and BTW
+
+Choose Export at the bottom, select a format and choose a destination. Handle existing files through the save dialog. Cancelling the destination produces no new export.
+
+PDF uses the template's physical output dimensions, current copies, imposition and rotation. Labels are embedded as images, suitable for sharing or actual-size printing from a PDF reader. Contents include current filled values and any filled samples.
+
+PNG creates an image of the current layout at the preview resolution for inspection and sharing. It is not an automatic image collection for every batch record; use batch PDF for multiple records and pages.
+
+XML creates an editable bearlp template copy with objects, definitions and embedded images. It does not require complete business inputs. The recipient imports it using a version supporting its capabilities.
+
+BTW exports an embedded whole-layout image for BarTender and requires a suitable local BarTender installation/license. It uses design samples. In BarTender the whole image can be moved or scaled; text, barcodes and fields are not separate native editable objects. Change content in bearlp and export again. Verify printer/media again in BarTender before printing.
+
+Choose based on the recipient's needs: XML preserves editing, PDF/PNG preserve appearance, and BTW delivers an entire layout image. Retain business JSON or spreadsheets separately when data must be reused.
+
+## 13 Printer center: devices, darkness and calibration
+
+Printer center on the home page, editor footer and batch dialog opens the same management/calibration window. From an editor it receives the current template and selected queue.
+
+Refresh devices, select a Windows queue and Check paper / driver to read driver, DPI, paper, orientation and printable area. Treat unconfirmed information as indicated. A queue's existence/readability does not prove paper, cover state or physical output.
+
+Use Darkness / driver preferences to configure supported darkness, speed, gap/black-mark sensing, cutter and other manufacturer options. Available settings depend on the driver; there is no universal darkness slider. Use Windows printer settings to install or connect printers.
+
+Paper offset calibration translates output horizontally/vertically without resizing barcodes:
+1. Check media and orientation in the driver, then Check paper / driver. This calibration requires portrait driver orientation; adjust label direction using template rotation.
+2. Open Paper offset calibration and test card. Check the calibration layout and actual paper. Without a template, start from 60 × 40 mm and adjust to your media.
+3. Update test-card preview to compare the uncompensated card and current draft. PNG/PDF export is available.
+4. Print 1 test-card page after checking the target and quantity. Measure its error with a ruler.
+5. Enter measured X/Y errors in millimeters: right is positive X, down is positive Y. Choose Calculate and enable correction.
+6. Update the preview and check again, then Save calibration profile. Corrections are limited to ±10 mm.
+
+For example, an uncompensated result 1 mm too far right should produce a 1 mm left correction. When measuring an already compensated card, calculation subtracts the new error from the correction used for that card. Measurements must match the card and compensation just used.
+
+Saved profiles match the Windows user, queue, device identity, physical output paper and DPI. Matching desktop printing and driver previews apply them. Business PDF/PNG, design preview, CLI and station service do not silently apply desktop profiles. Device, paper or DPI changes require reading and reviewing the profile again.
+
+Reload profile restores saved values. Zero and disable clears draft compensation and disables it. The device page can also disable/delete a saved profile. Unsaved drafts do not replace active saved profiles. If another window changes a profile, reload and review instead of overwriting blindly.
+
+## 14 Remote station printing and guides
+
+Bear guides provide Back and Next. Reviewing a completed step pauses there; it does not reconnect, regenerate previews or print again. Steps waiting for actions explain their prerequisites and continue after completion. The final step offers Finish. Close or Esc exits the guide.
+
+Temporary page changes, hidden targets, hidden windows and minimization preserve the current step. The guide relocates when the page returns. Child guides, AI chat and companion settings temporarily take precedence, then the guide resumes. Back on the first child step returns to the previous route.
+
+The first home-page guide highlights remote printing and offers printing on another computer, configuring this receiving station or learning local templates. After dismissal, that route is not repeated automatically. Use the remote dialog's Guide, station settings' Station guide, or Documentation → Replay guide to review it. Documentation closes before the guide resumes on real controls. Basics review retains your current template and unsaved content.
+
+Sender steps track actual connection, preview and submission results. Input or destination changes invalidate previews and require another preview. Connection failures do not complete the connection step. Guides do not fill keys, submit jobs or apply settings. Highlighted controls remain directly usable; close the guide to restore the rest of the interface.
+
+The sending computer can use desktop Remote printing. The receiver needs the station service, Windows driver and production templates. The sender's local catalog does not determine remote templates. The station web page is another entry at the receiver's actual address.
+
+Desktop workflow:
+1. Open Remote printing, enter http://<station-IPv4>:18190/ (or its configured port) and the station API key.
+2. Connect and select a returned logical printer and template.
+3. Enter template fields and copies, then Generate preview.
+4. Verify preview, destination and copies, then check the confirmation box.
+5. Submit to remote station and wait for the receipt. Verify physical output on site.
+
+Fields, copies or destination changes require a fresh preview. A preview corresponds to a job identity and template version. After a remote template changes, reconnect or preview again instead of submitting stale content. Remote preview is a 300-DPI design rendering, not a complete driver paper check or physical result. Keys stay in memory and need not appear in the URL.
+
+When using a Job date default, preview and print requests each create their own date context. Across midnight they may differ. Explicitly enter/send the same date string when both must match.
+
+Keep the original job ID. After a timeout, disconnect or uncertain result, Query original job or find it in All print history. Queries read results without resending. Intentional new printing needs a new preview/job, after first determining whether the original printed.
+
+Sender and receiver need not share a subnet if routing, ports and firewall permit access. The HTTP station API is for a controlled LAN or VPN. The station account must remain logged in with its receiving task running. A station web page controls its own address; use another station's page to switch stations.
+
+## 15 Configuring the receiving station API
+
+Settings opens Station API settings for this computer's installed receiving service. A sender-only client displays that the service is missing. Typing an address does not deploy a station.
+
+Configure local IPv4, port, API key, station name, allowed caller IPv4 and mappings from API printerKey to actual Windows queues. A caller may be a browser computer or business server; CETA is not required. Check each logical key against its intended physical queue.
+
+Generate new key first creates a candidate in the dialog. Callers must update after it is applied. Check saved API inspects the currently saved service. Open print web page opens its saved address.
+
+Before applying, pause upstream dispatch, wait for active printing and check the maintenance confirmation. Save and apply requires administrator approval, synchronizes this installation's listener permissions/firewall/receiving task and briefly restarts it. After address, key, name or mapping changes, update external callers.
+
+On failure, read the message and inspect actual state. Editing one JSON file does not prove listener/firewall changes took effect. See API reference for parameters, authentication, responses and idempotency.
+
+## 16 Print history, uncertainty and reprints
+
+Open Print history from the editor footer/home page, or All print history from the remote dialog. Records belong to the current Windows user. Filter by source/state or search template, queue or ID, then select a record.
+
+Details include submission time, template, target, quantity, known result, available template/data fingerprints and calibration summary. History does not retain complete raw fields sufficient to reconstruct an old label. Previews and exports are not print-history jobs, and this is not a factory-wide central ledger.
+
+Interpret states according to evidence:
+• Failed before queue submission: known failure before sending; correct the reported cause.
+• Queue accepted: Windows received the job; verify physical output on site.
+• Needs reconciliation / uncertain: sending may have happened; physical outcome is not reliably known.
+• Physically confirmed: use only when there is an explicit confirmation source, not ordinary queue acceptance.
+
+For remote records, Query original remote job asks for the original station key again. History never directly resends the selected record and is not an automatic reprint button.
+
+Before reprinting, reconcile the Windows queue, physical output and original receipt. Prepare the correct original template, data, date and copies, then create a new job under site procedure. A changed template or today's default date may not reproduce the old label. External systems can associate an original job/reprint reason as documented in the API reference.
+
+## 17 Automatic drafts and crash recovery
+
+Approximately every 2 seconds, the desktop editor checks for changed drafts and saves recovery data under the current user's local data folder. Drafts include the template and current business inputs separately from production templates. Drafts assist recovery; explicitly save important designs.
+
+When exited sessions leave drafts, choose Recover copy, Discard selected drafts or Later. Recover drafts is also available on the home page and in the editor preview area. Drafts belonging to still-running sessions are not offered as exited-session recoveries.
+
+Recover copy restores the template, inputs and copies as an unsaved copy, without overwriting the original or printing. It uses the current user's recovered-template context; inspect it before saving or saving as. Compare carefully if the original changed, disappeared or became unreadable.
+
+Discard selected drafts gives up those recovery values; use it only when you no longer need them. Normal save, explicit discard and document switching manage drafts according to actual state. The draft folder is not a long-term version repository. Drafts can contain business content; account for that during computer migration or user-data backups.
+
+## 18 Backups, restoration and read-only diagnostics
+
+Use Maintenance on the home page, Backup and diagnostics in the editor or the template-folder menu. Configuration maintenance and read-only diagnostics are available without an open template folder.
+
+Create a backup:
+1. Save design changes you want retained and check the source folder. Choose another template folder if needed.
+2. Choose Create backup and a ZIP destination.
+3. Read the completion summary and store the ZIP appropriately.
+
+Backups include top-level template XML, supported UI preferences and readable station connection settings. Invalid drafts are kept as original files and marked for review. Backups do not recursively copy folders and do not include executables, print history, business drafts or station API keys. Printer calibration profiles are outside the supported preference whitelist, so this ZIP does not automatically migrate calibration. AI credentials and the language preference are separate user settings, not portable template data.
+
+Restore a backup:
+1. Select and inspect backup to validate its ZIP and review the contents.
+2. Optionally restore supported UI preferences. Current values are backed up first, and changes take effect after restart.
+3. Restore to new folder asks for a parent location and creates a separate folder; original templates are not overwritten.
+4. Open restored folder to inspect files, or choose it later from the home page. Your active document is not automatically replaced.
+5. If station settings are present, load them into the existing Station API settings dialog, review them and use its normal apply workflow. The local key is retained.
+
+If ZIP validation fails, check its source and completeness instead of forcing restoration. Review restored capabilities, images, bindings and printer fit, especially files marked unverifiable.
+
+Start read-only diagnostics checks versions, package manifest, templates, printers and station information. Select a result for advice and Export redacted report when needed. Driver checks are time-bounded. Unavailable capability data is unconfirmed; a timeout alone does not prove a physical device failure.
+
+Reports do not upload automatically, repair the system or print. Reports contain redacted diagnostics; backup ZIPs may contain complete templates. Verify which file you are sharing.
+
+## 19 Troubleshooting and shortcuts
+
+Missing template: check the active folder and file location. Only top-level XML is listed; Refresh after external changes. Remote templates are deployed on the receiving computer.
+
+Empty printer list: check the Windows driver and current-user queue access, Refresh, or use Printer center → Windows printer settings. Local queues do not establish remote availability.
+
+Unexpected size/orientation: check label dimensions, imposition, rotation, driver default-paper mode and driver orientation. Default-paper mode shrinks when needed. PDF readers can apply further scaling; check Actual size.
+
+Unscannable barcode: verify symbology/data, dimensions, narrow bars/modules, quiet zones, overlapping objects, actual DPI, darkness and media. Allowed output does not guarantee scanning; test a physical label.
+
+Lost leading zeros: use text fields, quoted JSON strings and text-formatted spreadsheet columns. Data already damaged by Excel's numeric conversion must be recovered from the original source.
+
+Want a default after clearing a date: explicit empty values are not automatically refilled. Choose the date manually or supply new data with that field genuinely missing, then verify the result.
+
+Cannot delete a field: remove its object, rule and conditional-display references first. Deleting text from a business input does not remove a template binding.
+
+BTW export fails or individual objects cannot be edited: check BarTender and its license. Current export uses an embedded whole-layout image; edit content in bearlp and export again.
+
+Remote timeout: retain/query the original job ID and verify on site. Do not probe for output by repeatedly generating new jobs.
+
+An apparent old version: use Version at the top to check version and actual executable path. Open the latest release or updated shortcut.
+
+With the generic canvas focused:
+• Ctrl+Z / Ctrl+Y: undo/redo design edits.
+• Ctrl+C / Ctrl+V: copy/paste selected objects.
+• Ctrl+A: select canvas objects.
+• Delete: delete eligible selected objects.
+• Arrow keys: move by the canvas step; Shift uses a larger step.
+• Esc: cancel pending placement or the current drag.
+• Ctrl+mouse wheel: change preview zoom.
+• F2 in the template list: rename the template. F2 or double-click a layer name edits that name.
+
+Shortcuts follow control focus. In a text box, copy/paste/delete normally operate on text; focus the canvas first for object actions. Use visible buttons for save/print shortcuts not explicitly documented.
+
+## 20 AI companion and Bear
+
+Bear appears inside the normal desktop window. Drag with the left mouse button to move it; releasing remembers its position. Click to open chat. Resizing keeps it within the window. Right-click to chat, open settings, request a saying or hide Bear.
+
+AI companion remains available at the home-page bottom and editor bottom left even when Bear is hidden. Its first settings page controls the character, local design tips and sayings, with an interval of 1–120 minutes. Reset position applies when saved. Cancel leaves settings unchanged.
+
+After a main-window click, adjustment or pause in typing of about 1 second, Bear may display speech beside its icon for about 6 seconds. Close it with ×. The first action does not require waiting five minutes. Consecutive actions are merged, responses are at least 20 seconds apart and expired events are not replayed. Turning off sayings silences action responses and timed speech. The minute setting controls additional timed sayings.
+
+Action responses and sayings are local text, do not open chat or take focus, do not enter history or online context and do not call an API. They pause while the app is in the background, minimized, modal or showing an active guide. Returning restarts timing without replaying a backlog. Speech is companionship, not evidence that a file saved or a label printed.
+
+With online AI disabled, local help answers questions about layout, wrapping, batch printing and related operations, in the selected interface language. Layout advice reads paper/object geometry only and does not edit, save or print. Actual ink, rotation, conditions and scan quality remain subject to preview, validation and physical testing.
+
+AI API settings accepts your own OpenAI Chat Completions-compatible service address, model and key. Online AI is off by default. Enter a full chat/completions URL or base address. Online services require HTTPS; local models may use loopback HTTP. Changing the address requires entering the key again. Leaving the key box blank retains the saved key. Clear saved key followed by Save removes it; disable online AI before saving without a key. Windows encrypts the key for the current user; it is not included in installation packages or ordinary maintenance backups.
+
+Saving settings does not connect. Test connection sends a fixed test question only when clicked, can be cancelled and may incur provider charges. It excludes the template. After complete online configuration is enabled and saved, actively sending a question calls that service. Failures are marked explicitly and offer local help, without automatic retries. Changing online/service settings cancels old requests and clears session chat to avoid reusing another service's history.
+
+Include layout structure is off by default. When enabled, it sends paper dimensions and the types, positions, sizes and font sizes of at most 60 objects. It excludes template text, business field values, images and paths. Text you type into a question is sent to the configured service. Chat lasts only in session memory; closing/reopening the small window retains it, while Clear chat or exiting clears it. It is not saved as disk history.
+
+Online answers first search this version's embedded user manual and API reference locally. Relevant chapter excerpts accompany your question to the configured AI service. No separate knowledge base or retrieval key is needed. Business files, templates and clipboard content are not scanned automatically. The assistant is instructed to explain actual documented controls/parameters, use the selected interface language, and identify capabilities the manuals cannot confirm.
+
+Below a successful online answer, Documents supplied lists the actual chapter names sent. This confirms provision of references, not correctness of the model's answer. Check the chapters in Documentation. Missing matches or unavailable resources are explicitly identified. Test connection includes only its fixed question, with no documents, template or current conversation. Bear's action speech always remains local.

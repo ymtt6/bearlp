@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>bearlp</AssemblyName>
+    <RootNamespace>bearlp</RootNamespace>
+    <Product>bearlp</Product>
+    <AssemblyTitle>bearlp</AssemblyTitle>
+    <Version>2026.11.20</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>2026.12.3.2</FileVersion>
+    <InformationalVersion>2026.12.3.2</InformationalVersion>
+    <ApplicationIcon>assets\bearlp-bear-v1.ico</ApplicationIcon>
+    <NoWin32Manifest>true</NoWin32Manifest>
+    <Company>yinming</Company>
+    <Copyright>Copyright © 2026 yinming. bearlp.</Copyright>
+    <Platforms>AnyCPU</Platforms>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <DefaultItemExcludes>$(DefaultItemExcludes);厂内码\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="help\user-manual.txt" LogicalName="bearlp.Help.user-manual.txt" />
+    <EmbeddedResource Include="help\api-reference.txt" LogicalName="bearlp.Help.api-reference.txt" />
+    <EmbeddedResource Include="help\user-manual.en.txt" LogicalName="bearlp.Help.user-manual.en.txt" />
+    <EmbeddedResource Include="help\api-reference.en.txt" LogicalName="bearlp.Help.api-reference.en.txt" />
+    <EmbeddedResource Include="assets\bearlp-bear-v1.png" LogicalName="bearlp.Brand.logo.png" />
+    <EmbeddedResource Include="assets\bearlp-bear-v1.ico" LogicalName="bearlp.Brand.logo.ico" />
+    <EmbeddedResource Include="assets\bearlp-provenance-v1.json" LogicalName="bearlp.Provenance.v1.json" />
+    <Compile Remove="厂内码\**\*.cs;station\**\*.cs" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
+    <Reference Include="zxing"><HintPath>third-party\zxing.dll</HintPath><Private>false</Private></Reference>
+    <EmbeddedResource Include="third-party\zxing.dll" LogicalName="bearlp.ThirdParty.zxing.dll" />
+    <None Update="third-party\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" TargetPath="THIRD-PARTY-NOTICES.txt" />
+    <None Update="template\*.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

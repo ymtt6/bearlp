@@ -1,0 +1,59 @@
+# ── 构建输出 ────────────────────────────────────────────────
+[Bb]in/
+[Oo]bj/
+app/
+out-*/
+.vs/
+*.user
+*.suo
+
+# ── 交付物与归档：走 Releases，不进版本库 ──────────────────
+/*.exe
+/*.zip
+/Runtime/bearlp.exe
+/Runtime.zip
+
+# ── diagnostics：只保留源码子树，其余（备份/检查产物/工具链）不入库 ──
+/diagnostics/*
+!/diagnostics/bearlp-src/
+!/diagnostics/station-agent/
+!/diagnostics/station-web/
+!/diagnostics/setup-wizard/
+!/diagnostics/setup-bundle/
+!/diagnostics/uninstall-wizard/
+
+# 上面这些源码目录内部还要再排掉编译产物、检查产物和打包中间件
+/diagnostics/setup-wizard/tools/
+/diagnostics/setup-wizard/*.exe
+/diagnostics/setup-wizard/*.decompiled.txt
+/diagnostics/uninstall-wizard/test/
+/diagnostics/bearlp-src/app/
+/diagnostics/bearlp-src/*.exe
+
+# 打包器只收三个源码文件，其余都是本地打包/检查产物
+/diagnostics/setup-bundle/*
+!/diagnostics/setup-bundle/SetupBundle.cs
+!/diagnostics/setup-bundle/Build-Bundle.ps1
+!/diagnostics/setup-bundle/BundleChecks.ps1
+
+# ── 本机运行数据与日志 ─────────────────────────────────────
+*.log
+*.pid
+*.tmp
+portal-data/
+station-agent.json
+routes.json
+setup-backup-*/
+/Runtime/template/回收区/
+
+# ── 示例模板与运行包模板不随仓库提供 ──────────────────────
+/diagnostics/bearlp-src/templates/
+/diagnostics/bearlp-src/template/
+/Runtime/template/
+
+# ── 内部开发记录与交付清单（随安装包发布，不入库） ────────
+/docs/PLAN.md
+/docs/PILOT.md
+/docs/REBRAND-PLAN.md
+/docs/REBRAND-ACCEPTANCE.md
+/package-manifest.json

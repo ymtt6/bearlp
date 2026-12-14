@@ -1,0 +1,9 @@
+{
+  "schema": "bearlp.provenance.v1",
+  "brand": "bearlp",
+  "author": "yinming",
+  "attributionId": "d0a3d6b0-d5e2-4cf9-920e-669f2154ea7b",
+  "fingerprint": "A85F326538B7CCD2B1D7F50CDC1142D351EA631174C89738BC3EAFFEE8B3E104",
+  "copyright": "Copyright © 2026 yinming. bearlp.",
+  "purpose": "Provenance identification only; no licensing, tracking, or print watermark."
+}
