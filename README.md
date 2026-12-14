@@ -236,10 +236,16 @@ dotnet build src/bearlp.Connector -c Release
 
 ## 赞助
 
-软件对个人与教学用途免费。如果它确实帮到了你，欢迎赞助，金额随意：
+软件对个人与教学用途免费。如果它确实帮到了你，欢迎赞助，金额随意。
+
+<p align="center">
+  <img src="docs/assets/sponsor/wechat-pay.jpg" width="260" alt="微信支付收款码">
+</p>
+
+<p align="center">微信扫一扫 → 转账，备注里可以写你用它的场景</p>
 
 - 赞助完全自愿，不影响任何许可条款，也不构成商业授权。
-- 赞助方式：通过 [Issue](https://github.com/ymtt6/bearlp/issues) 联系我，我会回复当前可用的收款方式。
+- 支付宝与 GitHub Sponsors 暂未开通；需要走这两种方式，通过 [Issue](https://github.com/ymtt6/bearlp/issues) 联系我。
 - 需要商用授权、定制开发或现场部署支持，请走上面的商业授权渠道。
 
 ## 参与
