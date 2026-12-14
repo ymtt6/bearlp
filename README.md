@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/logo-512.png" width="170" alt="标签打印软件 logo">
+  <img src="docs/assets/logo-512.png" width="170" alt="BearLp logo">
 </p>
 
-<h1 align="center">标签打印软件</h1>
+<h1 align="center">BearLp</h1>
 
 <p align="center">
   bearlp —— Windows 标签打印系统：本机设计模板与出纸，也能把打印任务从远程电脑或业务服务器派到指定工位
@@ -234,9 +234,9 @@ dotnet build src/bearlp.Connector -c Release
 
 注意：标签打印涉及生产现场，请在受控条件下试打并核对纸型、条码可读性与出纸结果后再投产。
 
-## 赞助
+## 打赏支持
 
-软件对个人与教学用途免费。如果它确实帮到了你，欢迎赞助，金额随意。
+软件对个人与教学用途免费。如果它确实帮到了你，欢迎打赏支持，金额随意。
 
 <p align="center">
   <img src="docs/assets/sponsor/wechat-pay.jpg" width="320" alt="微信支付收款码">
@@ -244,7 +244,7 @@ dotnet build src/bearlp.Connector -c Release
 
 <p align="center">微信扫一扫 → 转账，备注里可以写你用它的场景</p>
 
-- 赞助完全自愿，不影响任何许可条款，也不构成商业授权。
+- 打赏完全自愿，不影响任何许可条款，也不构成商业授权。
 - 支付宝与 GitHub Sponsors 暂未开通；需要走这两种方式，通过 [Issue](https://github.com/ymtt6/bearlp/issues) 联系我。
 - 需要商用授权、定制开发或现场部署支持，请走上面的商业授权渠道。
 
