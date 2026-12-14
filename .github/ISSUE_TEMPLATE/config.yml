@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 打赏支持
+    url: https://github.com/ymtt6/bearlp#打赏支持
+    about: 项目对学习、研究与非营利使用免费；打赏完全自愿
+  - name: 安装与使用说明
+    url: https://github.com/ymtt6/bearlp/blob/main/docs/INSTALL-ROLES.md
+    about: 一个安装包如何选「打印工位」或「远程电脑」
+  - name: 工位 HTTP 接口
+    url: https://github.com/ymtt6/bearlp/blob/main/docs/REMOTE-PRINT-API.md
+    about: /bearlp/v2/* 接口、请求头与调用方白名单

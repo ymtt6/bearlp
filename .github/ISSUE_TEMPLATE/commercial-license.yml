@@ -1,0 +1,48 @@
+name: 商用授权咨询
+description: 询问 BearLp 的商业使用授权（销售、收费服务、客户项目、企业内部营利性生产）
+title: "[Licensing] "
+labels: ["licensing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        BearLp 采用非商业许可：学习、研究、二次开发、非营利使用免费；商业使用需单独授权。
+        填一下下面几项，我会回复授权范围与费用。
+
+  - type: dropdown
+    id: scenario
+    attributes:
+      label: 使用场景
+      options:
+        - 销售软件或硬件捆绑
+        - 对外提供收费服务（SaaS / 托管）
+        - 为客户实施项目（系统集成、产线部署）
+        - 企业内部营利性生产使用
+        - 其他
+    validations:
+      required: true
+
+  - type: input
+    id: scale
+    attributes:
+      label: 部署规模
+      description: 工位数、终端数、是否需要多站点
+      placeholder: 例如：2 个打印工位，3 台发送端，单站点
+    validations:
+      required: true
+
+  - type: textarea
+    id: detail
+    attributes:
+      label: 补充说明
+      description: 业务形态、是否对外提供服务、需要哪些定制
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: 确认
+      options:
+        - label: 我理解打赏不等于商业授权
+          required: true

@@ -1,0 +1,65 @@
+name: Bug 反馈
+description: 报告构建、打印、条码或工位接口的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: 出问题的部分
+      options:
+        - 打印引擎 bearlp（设计、预览、出纸）
+        - 条码与二维码（编码、可读性、尺寸）
+        - 批量打印（xlsx / csv）
+        - 工位代理 StationAgent（接口、接收）
+        - 安装 / 卸载向导
+        - 远程队列 Portal 或连接器 Connector
+        - 文档
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 现象
+      description: 期望发生什么，实际发生了什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 ...
+        2. 选择模板 ...
+        3. 填字段 ...，点预览
+        4. 实际输出 ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 安装包文件名或仓库提交号
+      placeholder: bearlp-Setup-2026.12.14.1.exe / 2b065f9
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: Windows 版本、打印机型号与驱动 DPI、是否装了 .NET Framework 4.8
+      placeholder: Windows 11 26200 / ZDesigner 203dpi / .NET 4.8
+    validations:
+      required: false
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图或日志
+      description: 界面截图、出纸照片（打码后）、`StationAgent.exe --list-templates` 输出
+    validations:
+      required: false

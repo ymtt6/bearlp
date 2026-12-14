@@ -13,6 +13,7 @@
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10.0-512BD4">
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D4">
   <img alt="License" src="https://img.shields.io/badge/License-Non--Commercial-red">
+  <a href="https://github.com/ymtt6/bearlp/releases/latest"><img alt="Download" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E6%9C%80%E6%96%B0%E7%89%88-2F6BFF"></a>
 </p>
 
 > A Windows label printing stack: template designer, barcode/label engine, station agent with an HTTP print API,
@@ -142,7 +143,7 @@
 
 ## 快速开始
 
-**只想用**：到 Releases 下载 `bearlp-Setup-<版本>.exe`，运行后第一步选这台电脑的用途（打印电脑 / 远程电脑）。
+**只想用**：到 [Releases](https://github.com/ymtt6/bearlp/releases/latest) 下载 `bearlp-Setup-<版本>.exe`，运行后第一步选这台电脑的用途（打印电脑 / 远程电脑）。
 
 **想编译**：
 
