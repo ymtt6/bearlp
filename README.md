@@ -239,7 +239,7 @@ dotnet build src/bearlp.Connector -c Release
 软件对个人与教学用途免费。如果它确实帮到了你，欢迎赞助，金额随意。
 
 <p align="center">
-  <img src="docs/assets/sponsor/wechat-pay.jpg" width="260" alt="微信支付收款码">
+  <img src="docs/assets/sponsor/wechat-pay.jpg" width="320" alt="微信支付收款码">
 </p>
 
 <p align="center">微信扫一扫 → 转账，备注里可以写你用它的场景</p>
